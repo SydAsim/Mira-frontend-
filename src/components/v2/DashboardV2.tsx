@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   Activity,
-  BarChart3,
   Bell,
   Calendar,
   CalendarDays,
@@ -32,15 +31,10 @@ import type {
 import {
   CALL_RECORDS,
   CLINIC_USER,
-  EVALUATION_RUNS,
   INITIAL_LIVE_SESSIONS,
 } from '../../data/miraData';
-import { SEEDED_DAILY_EVAL_METRICS, TODAY_ISO } from '../../data/calendarData';
-import {
-  computeDailyEvaluationSeries,
-  getWeekDateIsos,
-  type SlotEditInput,
-} from '../../utils/calendarLogic';
+import { TODAY_ISO } from '../../data/calendarData';
+import { type SlotEditInput } from '../../utils/calendarLogic';
 import {
   computeOverviewMetricsForRange,
   formatDateRangeLabel,
@@ -56,6 +50,8 @@ import {
   DEFAULT_V2_PALETTE_SELECTION,
   filterCallsByClinicMode,
   getOperationalNotifications,
+  isTabAvailableForVersion,
+  resolveActiveTabForVersion,
   resolveV2AccentTokens,
   type DashboardVersion,
   type V2Tab,
@@ -74,14 +70,13 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../ui/sheet';
 import { Switch } from '../ui/switch';
+import { AnalyticsScreen } from '../AnalyticsScreen';
 import { CalendarScreen } from '../CalendarScreen';
 import { CallDetailScreen } from '../CallDetailScreen';
 import { CommandPaletteModal } from '../CommandPaletteModal';
-import { EvaluationScreen } from '../EvaluationScreen';
 import { LiveCallsScreen } from '../LiveCallsScreen';
 import { RecentCallsTable } from '../RecentCallsTable';
 import { ThemePalettePicker } from '../ThemePalettePicker';
-import { AnalyticsScreenV2 } from './AnalyticsScreenV2';
 import { CallInspectSheetV2 } from './CallInspectSheetV2';
 import { CallsByDayCardV2 } from './CallsByDayCardV2';
 import { KpiSparklineCard } from './KpiSparklineCard';
@@ -139,11 +134,10 @@ const V2_NAV_ITEMS: Array<{
   icon: typeof LayoutDashboard;
 }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'recent-calls', label: 'Recent Calls', icon: History },
+  { id: 'recent-calls', label: 'All Calls', icon: History },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'call-detail', label: 'Call Detail', icon: PhoneCall },
   { id: 'live-calls', label: 'Live Calls', icon: Activity },
-  { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
   { id: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
@@ -154,8 +148,8 @@ const SCREEN_META: Record<V2Tab, { title: string; subtitle: string }> = {
     subtitle: 'Your MIRA performance at a glance',
   },
   'recent-calls': {
-    title: 'Recent Calls',
-    subtitle: 'Searchable log of patient calls, verification states & bilingual outcomes',
+    title: 'All Calls',
+    subtitle: 'Track Today, Weekly, and Monthly patient calls, bookings & front-desk callbacks',
   },
   calendar: {
     title: 'Calendar',
@@ -169,13 +163,9 @@ const SCREEN_META: Record<V2Tab, { title: string; subtitle: string }> = {
     title: 'Live Calls',
     subtitle: 'Active voice verification sessions gated before spoken confirmation',
   },
-  evaluation: {
-    title: 'Evaluation',
-    subtitle: 'MIRA verification vs native tool-calling false confirmation benchmarks',
-  },
   analytics: {
     title: 'Analytics',
-    subtitle: 'Latency, schedule utilization & specialty-level verification metrics',
+    subtitle: 'Call resolution trends, clinic slot utilization & doctor desk metrics',
   },
   settings: {
     title: 'Settings',
@@ -189,11 +179,15 @@ const PRESETS: Array<{ id: Exclude<DatePresetKey, 'custom'>; label: string }> = 
   { id: '30d', label: '30D' },
 ];
 
-function MiraWaveformLogo() {
+function MiraWaveformLogo({ solid = false }: { solid?: boolean }) {
   const heights = [12, 22, 30, 18, 12];
   return (
     <div
-      className="w-10 h-10 rounded-[14px] bg-[var(--v2-primary-soft)] border border-white/80 dark:border-white/18 flex items-center justify-center gap-[3px] shadow-xs shrink-0"
+      className={`w-10 h-10 rounded-[14px] bg-[var(--v2-primary-soft)] border flex items-center justify-center gap-[3px] shadow-xs shrink-0 ${
+        solid
+          ? 'border-[var(--v2-border)]'
+          : 'border-white/80 dark:border-white/18'
+      }`}
       aria-hidden="true"
     >
       {heights.map((h, i) => (
@@ -202,7 +196,9 @@ function MiraWaveformLogo() {
           className="w-[3.5px] rounded-full"
           style={{
             height: `${h}px`,
-            background: 'linear-gradient(180deg, var(--v2-primary-glow) 0%, var(--v2-primary) 100%)',
+            background: solid
+              ? 'var(--v2-primary)'
+              : 'linear-gradient(180deg, var(--v2-primary-glow) 0%, var(--v2-primary) 100%)',
           }}
         />
       ))}
@@ -231,6 +227,10 @@ export function DashboardV2({
   onOpenCommandChange,
 }: DashboardV2Props) {
   const [activeTab, setActiveTab] = useState<V2Tab>('overview');
+
+  useEffect(() => {
+    setActiveTab((prev) => resolveActiveTabForVersion(prev, version));
+  }, [version]);
   const [traceFilterTab, setTraceFilterTab] = useState<TraceFilterTab>('key');
   const [inspectCallId, setInspectCallId] = useState<string | null>(null);
   const [isInspectOpen, setIsInspectOpen] = useState(false);
@@ -238,7 +238,12 @@ export function DashboardV2({
   const [isDatePopoverOpen, setIsDatePopoverOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
-  // Recent Calls table shared filters
+  // Overview Today-only Recent Calls local filters (independent of All Calls)
+  const [overviewStatusFilter, setOverviewStatusFilter] = useState<'all' | VerificationOutcome>('all');
+  const [overviewLanguageFilter, setOverviewLanguageFilter] = useState<'all' | CallLanguage>('all');
+  const [overviewSearchQuery, setOverviewSearchQuery] = useState('');
+
+  // All Calls full log filters
   const [recentStatusFilter, setRecentStatusFilter] = useState<'all' | VerificationOutcome>('all');
   const [recentLanguageFilter, setRecentLanguageFilter] = useState<'all' | CallLanguage>('all');
   const [recentSearchQuery, setRecentSearchQuery] = useState('');
@@ -423,20 +428,22 @@ export function DashboardV2({
       <div>
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-2 pt-1 pb-5">
-          <MiraWaveformLogo />
+          <MiraWaveformLogo solid={version === 'v3'} />
           <div className="min-w-0">
-            <div className="text-[18px] font-bold tracking-[-0.02em] text-[var(--v2-text)] leading-none">
+            <div className="text-[19px] font-extrabold tracking-[-0.025em] text-[var(--v2-primary)] leading-none">
               MIRA
             </div>
             <div className="text-[11.5px] font-medium text-[var(--v2-muted)] mt-1 truncate">
-              Voice Verification
+              Voice Receptionist
             </div>
           </div>
         </div>
 
         {/* Navigation Links */}
         <nav className="space-y-1" aria-label="Primary navigation">
-          {V2_NAV_ITEMS.map((item) => {
+          {V2_NAV_ITEMS.filter((item) =>
+            isTabAvailableForVersion(item.id, version)
+          ).map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
@@ -451,7 +458,9 @@ export function DashboardV2({
                 className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[14px] text-[13.5px] font-medium transition-all duration-200 ${
                   active
                     ? 'mira-glass-interactive text-[var(--v2-primary)] font-semibold'
-                    : 'text-[var(--v2-muted)] hover:bg-white/40 dark:hover:bg-white/8 hover:text-[var(--v2-text)] border border-transparent'
+                    : version === 'v3'
+                      ? 'text-[var(--v2-muted)] hover:bg-[var(--mira-surface-muted)] hover:text-[var(--v2-text)] border border-transparent'
+                      : 'text-[var(--v2-muted)] hover:bg-white/40 dark:hover:bg-white/8 hover:text-[var(--v2-text)] border border-transparent'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -464,7 +473,9 @@ export function DashboardV2({
                     className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full ${
                       active
                         ? 'bg-[var(--v2-primary)] text-[var(--v2-primary-fg)]'
-                        : 'bg-white/50 dark:bg-slate-800/70 text-[var(--v2-muted)] border border-white/60 dark:border-white/10'
+                        : version === 'v3'
+                          ? 'bg-[var(--mira-surface-muted)] text-[var(--v2-muted)] border border-[var(--v2-border)]'
+                          : 'bg-white/50 dark:bg-slate-800/70 text-[var(--v2-muted)] border border-white/60 dark:border-white/10'
                     }`}
                   >
                     {CALL_RECORDS.length}
@@ -483,33 +494,35 @@ export function DashboardV2({
         </nav>
       </div>
 
-      {/* Bottom Clinic Mode Glass Card */}
-      <div className="mira-glass-row rounded-[18px] p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                bilingualMode ? 'bg-[var(--v2-primary)]' : 'bg-slate-400'
-              }`}
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <div className="text-[12.5px] font-semibold text-[var(--v2-text)] leading-tight truncate">
-                Clinic Mode
-              </div>
-              <div className="text-[11px] text-[var(--v2-muted)] mt-0.5 truncate">
-                {bilingualMode ? 'Urdu & English' : 'English Only'}
+      {/* Bottom Clinic Mode Glass Card (v2 only) */}
+      {version !== 'v3' && (
+        <div className="mira-glass-row rounded-[18px] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  bilingualMode ? 'bg-[var(--v2-primary)]' : 'bg-slate-400'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-semibold text-[var(--v2-text)] leading-tight truncate">
+                  Clinic Mode
+                </div>
+                <div className="text-[11px] text-[var(--v2-muted)] mt-0.5 truncate">
+                  {bilingualMode ? 'Urdu & English' : 'English Only'}
+                </div>
               </div>
             </div>
-          </div>
 
-          <Switch
-            aria-label="Toggle Clinic Mode (Urdu & English)"
-            checked={bilingualMode}
-            onCheckedChange={onBilingualModeChange}
-          />
+            <Switch
+              aria-label="Toggle Clinic Mode (Urdu & English)"
+              checked={bilingualMode}
+              onCheckedChange={onBilingualModeChange}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 
@@ -529,10 +542,20 @@ export function DashboardV2({
       />
 
       {/* Main Responsive Shell */}
-      <div className="relative z-10 mx-auto max-w-[1680px] p-3 sm:p-4 lg:p-5 flex flex-col lg:flex-row gap-4 lg:gap-5">
-        {/* Desktop Floating Glass Sidebar */}
+      <div
+        className={
+          version === 'v3'
+            ? 'relative z-10 min-h-screen w-full flex flex-col lg:flex-row'
+            : 'relative z-10 mx-auto max-w-[1680px] p-3 sm:p-4 lg:p-5 flex flex-col lg:flex-row gap-4 lg:gap-5'
+        }
+      >
+        {/* Desktop Sidebar (Fixed flush to left edge in v3, floating sticky glass in v2) */}
         <aside
-          className="hidden lg:flex lg:w-[228px] shrink-0 flex-col mira-glass-primary rounded-[26px] p-4 lg:sticky lg:top-5 lg:h-[calc(100vh-40px)]"
+          className={
+            version === 'v3'
+              ? 'hidden lg:flex lg:w-[228px] shrink-0 flex-col bg-[var(--v3-primary-bg)] border-r border-[var(--v3-primary-border)] p-4 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 overflow-y-auto'
+              : 'hidden lg:flex lg:w-[228px] shrink-0 flex-col mira-glass-primary rounded-[26px] p-4 lg:sticky lg:top-5 lg:h-[calc(100vh-40px)]'
+          }
           aria-label={`MIRA ${version} sidebar`}
         >
           {renderSidebarBody()}
@@ -549,35 +572,50 @@ export function DashboardV2({
         </Sheet>
 
         {/* Main Workspace Column */}
-        <div className="flex-1 min-w-0 flex flex-col gap-4">
-          {/* Top Glass Header Bar */}
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            {/* Left: Mobile Menu + Global Search */}
-            <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
-              <button
-                type="button"
-                onClick={() => setIsMobileSidebarOpen(true)}
-                aria-label="Open navigation drawer"
-                className="lg:hidden w-10 h-10 rounded-full mira-glass-floating flex items-center justify-center text-[var(--v2-text)] shrink-0"
-              >
-                <Menu className="w-4 h-4" strokeWidth={1.75} />
-              </button>
+        <div className={version === 'v3' ? 'flex-1 min-w-0 lg:pl-[228px]' : 'flex-1 min-w-0 flex flex-col gap-4'}>
+          <div
+            className={
+              version === 'v3'
+                ? 'mx-auto max-w-[1452px] w-full p-3 sm:p-4 lg:p-5 flex flex-col gap-4'
+                : 'flex flex-col gap-4'
+            }
+          >
+            {/* Top Glass Header Bar */}
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              {/* Left: Mobile Menu + Global Search */}
+              <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
+                <button
+                  type="button"
+                  onClick={() => setIsMobileSidebarOpen(true)}
+                  aria-label="Open navigation drawer"
+                  className="lg:hidden w-10 h-10 rounded-full mira-glass-floating flex items-center justify-center text-[var(--v2-text)] shrink-0"
+                >
+                  <Menu className="w-4 h-4" strokeWidth={1.75} />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onOpenCommandChange(true)}
-                aria-label="Search calls, Urdu names, traces (Command K)"
-                className="flex items-center justify-between gap-4 w-full max-w-[390px] h-11 px-4 rounded-full mira-glass-floating text-[13px] text-[var(--v2-muted)] hover:border-white hover:shadow-[var(--v2-glass-shadow-hover)]"
-              >
-                <span className="inline-flex items-center gap-2.5 truncate">
-                  <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                  <span className="truncate">Search calls, Urdu names, traces...</span>
-                </span>
-                <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-[8px] bg-white/55 dark:bg-slate-800/80 border border-white/75 dark:border-white/15 text-[11px] font-semibold text-[var(--v2-muted)] shrink-0">
-                  ⌘ K
-                </kbd>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenCommandChange(true)}
+                  aria-label="Search calls, Urdu names, traces (Command K)"
+                  className={`flex items-center justify-between gap-4 w-full max-w-[390px] h-11 px-4 rounded-full mira-glass-floating text-[13px] text-[var(--v2-muted)] hover:shadow-[var(--v2-glass-shadow-hover)] ${
+                    version === 'v3' ? 'hover:border-[var(--v2-border-subtle)]' : 'hover:border-white'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5 truncate">
+                    <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">Search calls, Urdu names, traces...</span>
+                  </span>
+                  <kbd
+                    className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-[8px] text-[11px] font-semibold text-[var(--v2-muted)] shrink-0 ${
+                      version === 'v3'
+                        ? 'bg-[var(--mira-surface-muted)] border border-[var(--v2-border)]'
+                        : 'bg-white/55 dark:bg-slate-800/80 border border-white/75 dark:border-white/15'
+                    }`}
+                  >
+                    ⌘ K
+                  </kbd>
+                </button>
+              </div>
 
             {/* Right: Version Switcher, Theme Switch, Notifications, Profile */}
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -639,8 +677,7 @@ export function DashboardV2({
                   style={
                     version === 'v3'
                       ? {
-                          background:
-                            'linear-gradient(180deg, var(--v2-primary-glow) 0%, var(--v2-primary) 100%)',
+                          background: 'var(--v2-primary)',
                         }
                       : undefined
                   }
@@ -683,115 +720,117 @@ export function DashboardV2({
                 )}
               </button>
 
-              {/* Notification Bell Popover */}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Open notifications (2 unread)"
-                    className="relative w-10 h-10 rounded-full mira-glass-floating flex items-center justify-center text-[var(--v2-text)] hover:text-[var(--v2-primary)]"
-                  >
-                    <Bell className="w-4 h-4" strokeWidth={1.75} />
-                    {notifications.length > 0 && (
-                      <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E14D58] text-white text-[10px] font-bold tabular-nums flex items-center justify-center shadow-xs">
-                        {notifications.length}
-                      </span>
-                    )}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-[340px] p-3.5">
-                  <div className="flex items-center justify-between mb-2.5">
-                    <span className="text-xs font-semibold text-[var(--v2-text)]">
-                      Verification Alerts
-                    </span>
-                    <Badge variant="outline">{notifications.length} active</Badge>
-                  </div>
-                  <div className="space-y-2">
-                    {notifications.map((n) => (
+              {version !== 'v3' && (
+                <>
+                  {/* Notification Bell Popover */}
+                  <Popover>
+                    <PopoverTrigger asChild>
                       <button
-                        key={n.id}
                         type="button"
-                        onClick={() => handleInspectCall(n.callId)}
-                        className="mira-glass-row w-full text-left rounded-xl p-2.5 hover:border-white/90"
+                        aria-label="Open notifications (2 unread)"
+                        className="relative w-10 h-10 rounded-full mira-glass-floating flex items-center justify-center text-[var(--v2-text)] hover:text-[var(--v2-primary)]"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[var(--v2-text)]">
-                            {n.title}
+                        <Bell className="w-4 h-4" strokeWidth={1.75} />
+                        {notifications.length > 0 && (
+                          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E14D58] text-white text-[10px] font-bold tabular-nums flex items-center justify-center shadow-xs">
+                            {notifications.length}
                           </span>
-                          <span className="text-[11px] text-[var(--v2-muted)] tabular-nums">
-                            {n.timeLabel}
-                          </span>
-                        </div>
-                        <div className="text-xs text-[var(--v2-muted)] mt-0.5 truncate">
-                          {n.detail}
-                        </div>
+                        )}
                       </button>
-                    ))}
-                  </div>
-                </PopoverContent>
-              </Popover>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="w-[340px] p-3.5">
+                      <div className="flex items-center justify-between mb-2.5">
+                        <span className="text-xs font-semibold text-[var(--v2-text)]">
+                          Verification Alerts
+                        </span>
+                        <Badge variant="outline">{notifications.length} active</Badge>
+                      </div>
+                      <div className="space-y-2">
+                        {notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleInspectCall(n.callId)}
+                            className="mira-glass-row w-full text-left rounded-xl p-2.5 hover:border-white/90"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[var(--v2-text)]">
+                                {n.title}
+                              </span>
+                              <span className="text-[11px] text-[var(--v2-muted)] tabular-nums">
+                                {n.timeLabel}
+                              </span>
+                            </div>
+                            <div className="text-xs text-[var(--v2-muted)] mt-0.5 truncate">
+                              {n.detail}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
 
-              {/* Profile Dropdown */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Open operator profile menu"
-                    className="flex items-center gap-2.5 h-11 pl-1.5 pr-3 rounded-full mira-glass-floating hover:border-white"
-                  >
-                    <Avatar className="w-8 h-8">
-                      <AvatarImage src={CLINIC_USER.avatarUrl} alt={CLINIC_USER.name} />
-                      <AvatarFallback>HM</AvatarFallback>
-                    </Avatar>
-                    <div className="hidden sm:block text-left leading-tight">
-                      <div className="text-[12.5px] font-semibold text-[var(--v2-text)]">
-                        {CLINIC_USER.name}
-                      </div>
-                      <div className="text-[10.5px] text-[var(--v2-muted)]">
-                        {CLINIC_USER.role}
-                      </div>
-                    </div>
-                    <ChevronDown className="w-3.5 h-3.5 text-[var(--v2-muted)]" strokeWidth={1.75} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>{CLINIC_USER.email}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setActiveTab('settings')}>
-                    <Settings className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>Dashboard Settings</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setActiveTab('analytics')}>
-                    <ChartNoAxesCombined className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>Open Analytics</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onDarkModeChange(!darkMode)}>
-                    {darkMode ? (
-                      <Sun className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    ) : (
-                      <Moon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    )}
-                    <span>{darkMode ? 'Light Glass Mode' : 'Dark Glass Mode'}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => onSwitchVersion(version === 'v2' ? 'v3' : 'v2')}
-                  >
-                    <Layers className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>
-                      {version === 'v2' ? 'Switch to v3 Glass' : 'Switch to v2 Glass'}
-                    </span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onSwitchVersion('v1')}>
-                    <Layers className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>Switch to v1 Classic</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onSwitchVersion('v1.2')}>
-                    <Layers className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>Switch to v1.2</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  {/* Profile Dropdown */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="Open operator profile menu"
+                        className="flex items-center gap-2.5 h-11 pl-1.5 pr-3 rounded-full mira-glass-floating hover:border-white"
+                      >
+                        <Avatar className="w-8 h-8">
+                          <AvatarImage src={CLINIC_USER.avatarUrl} alt={CLINIC_USER.name} />
+                          <AvatarFallback>HM</AvatarFallback>
+                        </Avatar>
+                        <div className="hidden sm:block text-left leading-tight">
+                          <div className="text-[12.5px] font-semibold text-[var(--v2-text)]">
+                            {CLINIC_USER.name}
+                          </div>
+                          <div className="text-[10.5px] text-[var(--v2-muted)]">
+                            {CLINIC_USER.role}
+                          </div>
+                        </div>
+                        <ChevronDown className="w-3.5 h-3.5 text-[var(--v2-muted)]" strokeWidth={1.75} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                      <DropdownMenuLabel>{CLINIC_USER.email}</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => setActiveTab('settings')}>
+                        <Settings className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Dashboard Settings</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setActiveTab('analytics')}>
+                        <ChartNoAxesCombined className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Open Analytics</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onDarkModeChange(!darkMode)}>
+                        {darkMode ? (
+                          <Sun className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        ) : (
+                          <Moon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        )}
+                        <span>{darkMode ? 'Light Glass Mode' : 'Dark Glass Mode'}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onClick={() => onSwitchVersion('v3')}
+                      >
+                        <Layers className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Switch to v3 Glass</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onSwitchVersion('v1')}>
+                        <Layers className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Switch to v1 Classic</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onSwitchVersion('v1.2')}>
+                        <Layers className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Switch to v1.2</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              )}
             </div>
           </header>
 
@@ -806,7 +845,7 @@ export function DashboardV2({
               </p>
             </div>
 
-            {activeTab === 'overview' && (
+            {(activeTab === 'overview' || activeTab === 'analytics') && (
               <div className="flex flex-wrap items-center gap-2.5">
                 {/* Today | 7D | 30D Segmented Filter */}
                 <div
@@ -829,12 +868,16 @@ export function DashboardV2({
                         }`}
                         style={
                           active
-                            ? {
-                                background:
-                                  'linear-gradient(180deg, var(--v2-primary-glow) 0%, var(--v2-primary) 100%)',
-                                boxShadow:
-                                  '0 4px 12px rgba(var(--v2-primary-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
-                              }
+                            ? version === 'v3'
+                              ? {
+                                  background: 'var(--v2-primary)',
+                                }
+                              : {
+                                  background:
+                                    'linear-gradient(180deg, var(--v2-primary-glow) 0%, var(--v2-primary) 100%)',
+                                  boxShadow:
+                                    '0 4px 12px rgba(var(--v2-primary-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
+                                }
                             : undefined
                         }
                       >
@@ -850,7 +893,9 @@ export function DashboardV2({
                     <button
                       type="button"
                       aria-label={`Select date range (${activeRangeLabel})`}
-                      className="inline-flex items-center gap-2 h-10 px-4 rounded-full mira-glass-floating text-[12.5px] font-medium text-[var(--v2-text)] hover:border-white"
+                      className={`inline-flex items-center gap-2 h-10 px-4 rounded-full mira-glass-floating text-[12.5px] font-medium text-[var(--v2-text)] ${
+                        version === 'v3' ? 'hover:border-[var(--v2-border-subtle)]' : 'hover:border-white'
+                      }`}
                     >
                       <Calendar className="w-3.5 h-3.5 text-[var(--v2-primary)]" strokeWidth={1.75} />
                       <span className="tabular-nums">{activeRangeLabel}</span>
@@ -972,6 +1017,7 @@ export function DashboardV2({
                   {overviewMetrics.kpis.map((metric, idx) => (
                     <KpiSparklineCard
                       key={metric.id}
+                      variant={version}
                       metric={metric}
                       preset={dateSelection.preset}
                       index={idx}
@@ -983,29 +1029,47 @@ export function DashboardV2({
 
                 {/* Main 8/4 Bento Grid */}
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-                  <div className="xl:col-span-8 flex flex-col">
-                    <VerificationTraceCardV2
-                      calls={visibleCalls}
-                      filterTab={traceFilterTab}
-                      onFilterTabChange={setTraceFilterTab}
-                      onInspectCall={handleInspectCall}
-                      onOpenRecentCalls={() => setActiveTab('recent-calls')}
-                      onOpenFullTrace={handleOpenFullCallDetail}
-                    />
+                  <div className="xl:col-span-8 min-w-0 flex flex-col">
+                    {version === 'v3' ? (
+                      <RecentCallsTable
+                        calls={visibleCalls}
+                        statusFilter={overviewStatusFilter}
+                        languageFilter={overviewLanguageFilter}
+                        searchQuery={overviewSearchQuery}
+                        onStatusFilterChange={setOverviewStatusFilter}
+                        onLanguageFilterChange={setOverviewLanguageFilter}
+                        onSearchQueryChange={setOverviewSearchQuery}
+                        onSelectCall={handleOpenFullCallDetail}
+                        onOpenAllCalls={() => setActiveTab('recent-calls')}
+                        hideDuration
+                        compact
+                        glass
+                      />
+                    ) : (
+                      <VerificationTraceCardV2
+                        calls={visibleCalls}
+                        filterTab={traceFilterTab}
+                        onFilterTabChange={setTraceFilterTab}
+                        onInspectCall={handleInspectCall}
+                        onOpenRecentCalls={() => setActiveTab('recent-calls')}
+                        onOpenFullTrace={handleOpenFullCallDetail}
+                      />
+                    )}
                   </div>
 
                   <div className="xl:col-span-4 flex flex-col gap-4">
                     <VerificationPerformanceCardV2
+                      variant={version}
                       gaugeRatePct={overviewMetrics.languageStats.gaugeRatePct}
                       confirmedCount={overviewMetrics.languageStats.confirmedCount}
                       attemptCount={overviewMetrics.languageStats.attemptCount}
                       urduPct={overviewMetrics.languageStats.urduPct}
                       englishPct={overviewMetrics.languageStats.englishPct}
-                      onOpenEvaluation={() => setActiveTab('evaluation')}
                       onOpenAnalytics={() => setActiveTab('analytics')}
                     />
 
                     <CallsByDayCardV2
+                      variant={version}
                       dailyVolume={overviewMetrics.dailyVolume}
                       onOpenCalendar={() => setActiveTab('calendar')}
                       onOpenAnalytics={() => setActiveTab('analytics')}
@@ -1025,6 +1089,8 @@ export function DashboardV2({
                 onLanguageFilterChange={setRecentLanguageFilter}
                 onSearchQueryChange={setRecentSearchQuery}
                 onSelectCall={handleOpenFullCallDetail}
+                hideDuration={version === 'v3'}
+                glass
               />
             )}
 
@@ -1060,32 +1126,26 @@ export function DashboardV2({
               />
             )}
 
-            {activeTab === 'evaluation' && (
-              <EvaluationScreen
-                runs={EVALUATION_RUNS}
-                dailyEvalData={computeDailyEvaluationSeries(
-                  getWeekDateIsos(selectedCalendarDate),
-                  clinicSlots,
-                  SEEDED_DAILY_EVAL_METRICS
-                )}
-                onSelectCalendarDate={(dateIso) => {
-                  onSelectedCalendarDateChange(dateIso);
-                  setActiveTab('calendar');
-                }}
-              />
-            )}
-
             {activeTab === 'analytics' && (
-              <AnalyticsScreenV2
+              <AnalyticsScreen
                 calls={visibleCalls}
                 slots={clinicSlots}
-                urduPct={overviewMetrics.languageStats.urduPct}
-                englishPct={overviewMetrics.languageStats.englishPct}
+                kpis={overviewMetrics.kpis}
+                dailyVolume={overviewMetrics.dailyVolume}
+                languageStats={overviewMetrics.languageStats}
+                rangeLabel={overviewMetrics.rangeLabel}
                 onInspectCall={handleInspectCall}
+                onOpenAllCalls={(filters) => {
+                  if (filters?.status) setRecentStatusFilter(filters.status);
+                  if (filters?.language) setRecentLanguageFilter(filters.language);
+                  setActiveTab('recent-calls');
+                }}
+                onExportCsv={handleExportCsv}
+                glass
               />
             )}
 
-            {activeTab === 'settings' && (
+            {version !== 'v3' && activeTab === 'settings' && (
               <SettingsScreenV2
                 version={version}
                 bilingualMode={bilingualMode}
@@ -1096,6 +1156,7 @@ export function DashboardV2({
               />
             )}
           </main>
+          </div>
         </div>
       </div>
 
@@ -1112,7 +1173,9 @@ export function DashboardV2({
         isOpen={isCommandOpen}
         onClose={() => onOpenCommandChange(false)}
         calls={visibleCalls}
-        onNavigateTab={(tab: MiraTab) => setActiveTab(tab)}
+        onNavigateTab={(tab: MiraTab) =>
+          setActiveTab(resolveActiveTabForVersion(tab, version))
+        }
         onSelectCall={handleInspectCall}
       />
     </div>

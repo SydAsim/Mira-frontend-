@@ -6,7 +6,7 @@ interface VerifiedRateGaugeProps {
   attemptCount: number;
   urduPct: number;
   englishPct: number;
-  onInspectEvaluation?: () => void;
+  onInspectAnalytics?: () => void;
 }
 
 export function VerifiedRateGauge({
@@ -15,7 +15,7 @@ export function VerifiedRateGauge({
   attemptCount,
   urduPct,
   englishPct,
-  onInspectEvaluation,
+  onInspectAnalytics,
 }: VerifiedRateGaugeProps) {
   // Semi-circle arc geometry
   const radius = 84;
@@ -36,10 +36,10 @@ export function VerifiedRateGauge({
         </h2>
         <button
           type="button"
-          onClick={onInspectEvaluation}
+          onClick={onInspectAnalytics}
           className="w-8 h-8 rounded-full border border-[var(--mira-border)] bg-[var(--mira-shell)] hover:bg-[var(--mira-surface-hover)] hover:border-[var(--mira-border-strong)] flex items-center justify-center text-[var(--mira-text-muted)] transition-colors shrink-0"
-          aria-label="Open thesis evaluation breakdown"
-          title="Open thesis evaluation"
+          aria-label="Open analytics breakdown"
+          title="Open analytics breakdown"
         >
           <MoreHorizontal className="w-4 h-4" strokeWidth={1.5} />
         </button>

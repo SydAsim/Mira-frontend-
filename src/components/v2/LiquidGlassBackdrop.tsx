@@ -17,32 +17,7 @@ export function LiquidGlassBackdrop({
         className="pointer-events-none fixed inset-0 overflow-hidden select-none z-0"
         aria-hidden="true"
       >
-        <div
-          className="absolute inset-0 transition-colors duration-300 dark:hidden"
-          style={{
-            background:
-              'linear-gradient(140deg, #F4F7FA 0%, #EFF5F7 55%, #EEF6F3 100%)',
-          }}
-        />
-        <div
-          className="absolute inset-0 hidden dark:block transition-colors duration-300"
-          style={{
-            background:
-              'linear-gradient(140deg, #0B141A 0%, #0D1920 55%, #0A151B 100%)',
-          }}
-        />
-        <div
-          className="absolute -top-28 right-[-4%] h-[420px] w-[520px] rounded-full opacity-60 dark:opacity-30 blur-[95px] transition-all duration-300"
-          style={{
-            background: `radial-gradient(circle, rgba(${primaryRgb}, 0.24) 0%, rgba(196, 224, 250, 0.35) 55%, transparent 78%)`,
-          }}
-        />
-        <div
-          className="absolute -bottom-24 -left-20 h-[360px] w-[400px] rounded-full opacity-55 dark:opacity-25 blur-[90px] transition-all duration-300"
-          style={{
-            background: `radial-gradient(circle, rgba(${primaryRgb}, 0.2) 0%, rgba(208, 228, 248, 0.25) 55%, transparent 78%)`,
-          }}
-        />
+        <div className="absolute inset-0 bg-[#F1F5F8] dark:bg-[#0B141A] transition-colors duration-300" />
       </div>
     );
   }

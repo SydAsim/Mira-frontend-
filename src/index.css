@@ -530,86 +530,100 @@
 }
 
 /* ==========================================================================
-   MIRA v3 — Previous Soft Frosted Glass Variant (.mira-v2-root.mira-v3-soft)
+   MIRA v3 — Crisp True-Color Variant (.mira-v2-root.mira-v3-soft)
    ========================================================================== */
 .mira-v2-root.mira-v3-soft {
-  --v2-bg: #f4f7fa;
-  --v2-surface: rgba(255, 255, 255, 0.76);
-  --v2-surface-strong: rgba(255, 255, 255, 0.9);
-  --v2-surface-subtle: rgba(255, 255, 255, 0.65);
-  --v2-primary: #137a55;
-  --v2-primary-hover: #0e6344;
-  --v2-primary-soft: rgba(19, 122, 85, 0.12);
-  --v2-text: #17232c;
-  --v2-muted: #64748b;
-  --v2-border: rgba(226, 232, 240, 0.88);
-  --v2-border-subtle: rgba(203, 213, 225, 0.6);
-  --v2-glass-border: rgba(255, 255, 255, 0.92);
-  --v2-glass-shadow: 0 8px 24px -6px rgba(16, 30, 46, 0.06), 0 1px 2px rgba(16, 30, 46, 0.03);
-  --v2-glass-shadow-hover: 0 14px 30px -6px rgba(16, 30, 46, 0.09), 0 2px 4px rgba(16, 30, 46, 0.04);
-  --mira-canvas: #f4f7fa;
-  --mira-surface: rgba(255, 255, 255, 0.82);
-  --mira-surface-muted: rgba(244, 247, 250, 0.85);
-  --mira-surface-hover: rgba(248, 250, 252, 0.96);
-  --mira-border: rgba(226, 232, 240, 0.9);
-  --mira-border-subtle: rgba(203, 213, 225, 0.7);
-  --v3-primary-bg: rgba(255, 255, 255, 0.78);
-  --v3-primary-border: rgba(255, 255, 255, 0.92);
-  --v3-primary-shadow: 0 8px 24px -6px rgba(16, 30, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --v3-secondary-bg: rgba(255, 255, 255, 0.76);
-  --v3-secondary-border: rgba(255, 255, 255, 0.92);
-  --v3-secondary-shadow: 0 6px 20px -6px rgba(16, 30, 46, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --v3-floating-bg: rgba(255, 255, 255, 0.88);
-  --v3-floating-border: rgba(226, 232, 240, 0.9);
-  --v3-floating-shadow: 0 6px 18px -4px rgba(16, 30, 46, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --v3-row-bg: rgba(255, 255, 255, 0.76);
-  --v3-row-border: rgba(226, 232, 240, 0.78);
-  --v3-interactive-bg: #e2f4ec;
-  --v3-interactive-border: rgba(19, 122, 85, 0.22);
+  --v2-bg: #f1f5f8;
+  --v2-surface: #ffffff;
+  --v2-surface-strong: #ffffff;
+  --v2-surface-subtle: #f7f9fb;
+  --v2-primary: #0f7651;
+  --v2-primary-hover: #0b5d3f;
+  --v2-primary-soft: rgba(15, 118, 81, 0.13);
+  --v2-text: #0f172a;
+  --v2-muted: #475569;
+  --v2-border: #e2e8f0;
+  --v2-border-subtle: #cbd5e1;
+  --v2-glass-border: #dce3ec;
+  --v2-glass-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --v2-glass-shadow-hover: 0 10px 24px -6px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --mira-canvas: #f1f5f8;
+  --mira-surface: #ffffff;
+  --mira-surface-muted: #f1f5f9;
+  --mira-surface-hover: #e2e8f0;
+  --mira-border: #e2e8f0;
+  --mira-border-subtle: #cbd5e1;
+  --mira-border-strong: #94a3b8;
+  --mira-accent-tint: #dcfce7;
+  --mira-warning-tint: #fef3c7;
+  --mira-danger-tint: #fee2e2;
+  --v3-primary-bg: #ffffff;
+  --v3-primary-border: #e2e8f0;
+  --v3-primary-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --v3-secondary-bg: #ffffff;
+  --v3-secondary-border: #e2e8f0;
+  --v3-secondary-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --v3-floating-bg: #ffffff;
+  --v3-floating-border: #dbe3ec;
+  --v3-floating-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --v3-row-bg: #f8fafc;
+  --v3-row-border: #e2e8f0;
+  --v3-interactive-bg: #dcf3ea;
+  --v3-interactive-border: rgba(15, 118, 81, 0.28);
 }
 
 .dark .mira-v2-root.mira-v3-soft,
 .mira-v2-root.mira-v3-soft[data-dark="true"] {
   --v2-bg: #0b141a;
-  --v2-surface: rgba(18, 30, 39, 0.76);
-  --v2-surface-strong: rgba(24, 38, 49, 0.88);
-  --v2-surface-subtle: rgba(16, 26, 34, 0.7);
-  --v2-primary: #34c78e;
-  --v2-primary-hover: #27b17b;
-  --v2-primary-soft: rgba(52, 199, 142, 0.16);
-  --v2-text: #eef5f8;
-  --v2-muted: #9ab0c3;
-  --v2-border: rgba(148, 163, 184, 0.18);
-  --v2-border-subtle: rgba(148, 163, 184, 0.14);
-  --v2-glass-border: rgba(255, 255, 255, 0.12);
+  --v2-surface: #111e27;
+  --v2-surface-strong: #162632;
+  --v2-surface-subtle: #0f1a22;
+  --v2-primary: #22c58b;
+  --v2-primary-hover: #1aad79;
+  --v2-primary-soft: rgba(34, 197, 139, 0.16);
+  --v2-text: #f1f5f9;
+  --v2-muted: #94a3b8;
+  --v2-border: #1e2f3d;
+  --v2-border-subtle: #283c4c;
+  --v2-glass-border: #223544;
   --mira-canvas: #0b141a;
-  --mira-surface: rgba(18, 30, 39, 0.78);
-  --mira-surface-muted: rgba(22, 36, 47, 0.75);
-  --mira-surface-hover: rgba(30, 48, 62, 0.85);
-  --mira-text: #eef5f8;
-  --mira-text-muted: #9ab0c3;
-  --mira-border: rgba(148, 163, 184, 0.18);
-  --mira-border-subtle: rgba(148, 163, 184, 0.14);
-  --v3-primary-bg: rgba(18, 30, 39, 0.78);
-  --v3-primary-border: rgba(255, 255, 255, 0.11);
-  --v3-primary-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.45);
-  --v3-secondary-bg: rgba(18, 30, 39, 0.76);
-  --v3-secondary-border: rgba(255, 255, 255, 0.11);
-  --v3-secondary-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.4);
-  --v3-floating-bg: rgba(22, 36, 47, 0.88);
-  --v3-floating-border: rgba(255, 255, 255, 0.12);
-  --v3-floating-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.5);
-  --v3-row-bg: rgba(21, 35, 45, 0.74);
-  --v3-row-border: rgba(148, 163, 184, 0.16);
-  --v3-interactive-bg: rgba(19, 122, 85, 0.24);
-  --v3-interactive-border: rgba(52, 199, 142, 0.34);
+  --mira-surface: #111e27;
+  --mira-surface-muted: #162632;
+  --mira-surface-hover: #1d3140;
+  --mira-text: #f1f5f9;
+  --mira-text-muted: #94a3b8;
+  --mira-border: #1e2f3d;
+  --mira-border-subtle: #283c4c;
+  --mira-border-strong: #374f63;
+  --mira-accent: #34c78e;
+  --mira-accent-tint: rgba(34, 197, 139, 0.18);
+  --mira-accent-soft-border: rgba(52, 199, 142, 0.34);
+  --mira-warning: #f5b942;
+  --mira-warning-tint: rgba(217, 149, 53, 0.22);
+  --mira-warning-border: rgba(240, 180, 90, 0.44);
+  --mira-danger: #f4727d;
+  --mira-danger-tint: rgba(220, 98, 107, 0.22);
+  --mira-danger-border: rgba(240, 135, 143, 0.44);
+  --v3-primary-bg: #111e27;
+  --v3-primary-border: #1f3240;
+  --v3-primary-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.48);
+  --v3-secondary-bg: #111e27;
+  --v3-secondary-border: #1f3240;
+  --v3-secondary-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.42);
+  --v3-floating-bg: #162632;
+  --v3-floating-border: #243848;
+  --v3-floating-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.5);
+  --v3-row-bg: #15242f;
+  --v3-row-border: #1f3240;
+  --v3-interactive-bg: rgba(34, 197, 139, 0.18);
+  --v3-interactive-border: rgba(34, 197, 139, 0.36);
 }
 
 .mira-v3-soft .mira-glass-primary,
 .mira-v3-soft .mira-v2-glass {
   background: var(--v3-primary-bg);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--v3-primary-border);
   box-shadow: var(--v3-primary-shadow);
   transition: border-color 180ms ease, box-shadow 180ms ease;
@@ -622,8 +636,8 @@
 .mira-v3-soft .mira-kpi-tint-amber,
 .mira-v3-soft .mira-kpi-tint-rose {
   background: var(--v3-secondary-bg);
-  backdrop-filter: blur(16px) saturate(135%);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--v3-secondary-border);
   box-shadow: var(--v3-secondary-shadow);
   transition: transform 200ms ease, border-color 180ms ease, box-shadow 180ms ease;
@@ -635,8 +649,8 @@
 
 .mira-v3-soft .mira-glass-floating {
   background: var(--v3-floating-bg);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--v3-floating-border);
   box-shadow: var(--v3-floating-shadow);
   transition: border-color 180ms ease, box-shadow 180ms ease;
@@ -645,8 +659,8 @@
 .mira-v3-soft .mira-glass-row,
 .mira-v3-soft .mira-v2-glass-subtle {
   background: var(--v3-row-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--v3-row-border);
   box-shadow: none;
   transition: border-color 180ms ease, box-shadow 180ms ease;

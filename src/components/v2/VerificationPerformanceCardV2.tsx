@@ -9,24 +9,25 @@ import {
 } from '../ui/dropdown-menu';
 
 interface VerificationPerformanceCardV2Props {
+  variant?: 'v2' | 'v3';
   gaugeRatePct: number;
   confirmedCount: number;
   attemptCount: number;
   urduPct: number;
   englishPct: number;
-  onOpenEvaluation: () => void;
   onOpenAnalytics: () => void;
 }
 
 export function VerificationPerformanceCardV2({
+  variant = 'v2',
   gaugeRatePct,
   confirmedCount,
   attemptCount,
   urduPct,
   englishPct,
-  onOpenEvaluation,
   onOpenAnalytics,
 }: VerificationPerformanceCardV2Props) {
+  const isV3 = variant === 'v3';
   const gradId = useId().replace(/:/g, '');
   const clamped = Math.max(0, Math.min(100, gaugeRatePct));
   // Semicircle path radius 76, center (100, 96) -> arc length = pi * 76 ≈ 238.76
@@ -39,12 +40,14 @@ export function VerificationPerformanceCardV2({
       material="secondary"
       className="relative overflow-hidden p-5 rounded-[24px] flex flex-col justify-between hover:shadow-[var(--v2-glass-shadow-hover)]"
     >
-      {/* Subtle internal glass reflection */}
-      <div
-        className="pointer-events-none absolute -right-10 top-6 w-44 h-44 rounded-full blur-2xl opacity-35 dark:opacity-18"
-        style={{ backgroundColor: 'var(--v2-primary-light)' }}
-        aria-hidden="true"
-      />
+      {/* Subtle internal glass reflection (v2 only) */}
+      {!isV3 && (
+        <div
+          className="pointer-events-none absolute -right-10 top-6 w-44 h-44 rounded-full blur-2xl opacity-35 dark:opacity-18"
+          style={{ backgroundColor: 'var(--v2-primary-light)' }}
+          aria-hidden="true"
+        />
+      )}
 
       {/* Card Header */}
       <div className="flex items-center justify-between gap-2 relative z-10">
@@ -71,11 +74,8 @@ export function VerificationPerformanceCardV2({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onOpenEvaluation}>
-              Compare with baseline runs
-            </DropdownMenuItem>
             <DropdownMenuItem onClick={onOpenAnalytics}>
-              View language split analytics
+              Open Analytics breakdown
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -87,9 +87,18 @@ export function VerificationPerformanceCardV2({
           <svg viewBox="0 0 200 112" className="w-full h-full overflow-visible">
             <defs>
               <linearGradient id={gradId} x1="0%" y1="50%" x2="100%" y2="50%">
-                <stop offset="0%" stopColor="var(--v2-primary)" />
-                <stop offset="58%" stopColor="var(--v2-primary-glow)" />
-                <stop offset="100%" stopColor="var(--v2-primary-light)" />
+                {isV3 ? (
+                  <>
+                    <stop offset="0%" stopColor="var(--v2-primary)" />
+                    <stop offset="100%" stopColor="var(--v2-primary)" />
+                  </>
+                ) : (
+                  <>
+                    <stop offset="0%" stopColor="var(--v2-primary)" />
+                    <stop offset="58%" stopColor="var(--v2-primary-glow)" />
+                    <stop offset="100%" stopColor="var(--v2-primary-light)" />
+                  </>
+                )}
               </linearGradient>
             </defs>
             {/* Background track */}
@@ -132,7 +141,7 @@ export function VerificationPerformanceCardV2({
             <span>Urdu {urduPct}%</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#5F95F7]" aria-hidden="true" />
+            <span className="w-2 h-2 rounded-full bg-[#3B82F6]" aria-hidden="true" />
             <span>English {englishPct}%</span>
           </span>
         </div>
@@ -149,7 +158,9 @@ export function VerificationPerformanceCardV2({
             className="h-full transition-all duration-300"
             style={{
               width: `${englishPct}%`,
-              background: 'linear-gradient(90deg, var(--v2-primary-light) 0%, #6FA8F4 100%)',
+              background: isV3
+                ? '#3B82F6'
+                : 'linear-gradient(90deg, var(--v2-primary-light) 0%, #6FA8F4 100%)',
             }}
           />
         </div>

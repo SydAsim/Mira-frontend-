@@ -18,6 +18,7 @@ import {
 } from '../ui/dropdown-menu';
 
 interface CallsByDayCardV2Props {
+  variant?: 'v2' | 'v3';
   dailyVolume: DailyCallVolume[];
   onOpenCalendar: () => void;
   onOpenAnalytics: () => void;
@@ -93,10 +94,12 @@ function PeakPillLabel({
 }
 
 export function CallsByDayCardV2({
+  variant = 'v2',
   dailyVolume,
   onOpenCalendar,
   onOpenAnalytics,
 }: CallsByDayCardV2Props) {
+  const isV3 = variant === 'v3';
   let peakIndex = 0;
   let peakDay = dailyVolume[0];
   dailyVolume.forEach((d, idx) => {
@@ -192,11 +195,17 @@ export function CallsByDayCardV2({
             >
               {dailyVolume.map((entry, idx) => {
                 const isPeak = idx === peakIndex;
-                const fill = isPeak
-                  ? 'url(#mira-v2-bar-peak)'
-                  : entry.isWeekend
-                    ? 'url(#mira-v2-bar-weekend)'
-                    : 'url(#mira-v2-bar-soft)';
+                const fill = isV3
+                  ? isPeak
+                    ? 'var(--v2-primary)'
+                    : entry.isWeekend
+                      ? 'rgba(148, 163, 184, 0.48)'
+                      : 'rgba(var(--v2-primary-rgb), 0.56)'
+                  : isPeak
+                    ? 'url(#mira-v2-bar-peak)'
+                    : entry.isWeekend
+                      ? 'url(#mira-v2-bar-weekend)'
+                      : 'url(#mira-v2-bar-soft)';
                 return <Cell key={entry.day} fill={fill} />;
               })}
               <LabelList

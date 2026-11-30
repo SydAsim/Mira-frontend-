@@ -7,7 +7,9 @@ import {
   getKpiVisualMeta,
   getOperationalNotifications,
   isGlassDashboardVersion,
+  isTabAvailableForVersion,
   normalizeDashboardVersion,
+  resolveActiveTabForVersion,
   resolveV2AccentTokens,
 } from './v2DashboardLogic';
 import { CALL_RECORDS } from '../data/miraData';
@@ -41,14 +43,25 @@ test('filterCallsByClinicMode toggles between full bilingual list and English-on
   assert.ok(englishOnly.every((c) => c.language === 'English'));
 });
 
-test('computeAnalyticsSummary aggregates verification latency, languages, and hourly slots', () => {
+test('computeAnalyticsSummary aggregates verification latency, languages, outcomes, and hourly slots', () => {
   const summary = computeAnalyticsSummary(CALL_RECORDS, CLINIC_TIME_SLOTS);
   assert.ok(summary.avgVerifyMs > 0);
+  assert.ok(summary.avgDurationSec > 0);
   assert.equal(
     summary.urduCount + summary.englishCount + summary.bilingualCount,
     CALL_RECORDS.length
   );
+  assert.equal(
+    summary.confirmedCount +
+      summary.recoveredCount +
+      summary.failedCount +
+      summary.cancelledCount,
+    CALL_RECORDS.length
+  );
   assert.ok(summary.intentBreakdown.length > 0);
+  assert.ok(summary.intentCategories.length > 0);
+  assert.equal(summary.languageBreakdown.length, 3);
+  assert.equal(summary.outcomeReasons.length, 4);
   assert.equal(summary.hourlyLoad.length, 9);
 });
 
@@ -83,4 +96,23 @@ test('resolveV2AccentTokens resolves default emerald, presets, and custom hex co
   );
   assert.equal(customTokens.primary, '#7C3AED');
   assert.equal(customTokens.silkDeepHex, '#7C3AED');
+});
+
+test('isTabAvailableForVersion and resolveActiveTabForVersion enable analytics across v2 and v3 while keeping settings out of v3', () => {
+  assert.equal(isTabAvailableForVersion('overview', 'v3'), true);
+  assert.equal(isTabAvailableForVersion('recent-calls', 'v3'), true);
+  assert.equal(isTabAvailableForVersion('calendar', 'v3'), true);
+  assert.equal(isTabAvailableForVersion('call-detail', 'v3'), true);
+  assert.equal(isTabAvailableForVersion('live-calls', 'v3'), true);
+  assert.equal(isTabAvailableForVersion('analytics', 'v3'), true);
+
+  assert.equal(isTabAvailableForVersion('settings', 'v3'), false);
+
+  assert.equal(isTabAvailableForVersion('analytics', 'v2'), true);
+  assert.equal(isTabAvailableForVersion('settings', 'v2'), true);
+
+  assert.equal(resolveActiveTabForVersion('settings', 'v3'), 'overview');
+  assert.equal(resolveActiveTabForVersion('analytics', 'v3'), 'analytics');
+  assert.equal(resolveActiveTabForVersion('calendar', 'v3'), 'calendar');
+  assert.equal(resolveActiveTabForVersion('settings', 'v2'), 'settings');
 });

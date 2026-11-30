@@ -3,7 +3,7 @@ import {
   LayoutGrid,
   PhoneCall,
   Radio,
-  BarChart3,
+  ChartNoAxesCombined,
   Search,
   Calendar,
   Download,
@@ -23,18 +23,10 @@ import type {
 import {
   CALL_RECORDS,
   CLINIC_USER,
-  EVALUATION_RUNS,
   INITIAL_LIVE_SESSIONS,
 } from '../data/miraData';
-import {
-  SEEDED_DAILY_EVAL_METRICS,
-  TODAY_ISO,
-} from '../data/calendarData';
-import {
-  computeDailyEvaluationSeries,
-  getWeekDateIsos,
-  type SlotEditInput,
-} from '../utils/calendarLogic';
+import { TODAY_ISO } from '../data/calendarData';
+import { type SlotEditInput } from '../utils/calendarLogic';
 import { computeOverviewMetricsForRange } from '../utils/dateRangeLogic';
 import {
   DASHBOARD_PALETTES,
@@ -47,7 +39,7 @@ import { OverviewScreen } from './OverviewScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { CallDetailScreen } from './CallDetailScreen';
 import { LiveCallsScreen } from './LiveCallsScreen';
-import { EvaluationScreen } from './EvaluationScreen';
+import { AnalyticsScreen } from './AnalyticsScreen';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { DateRangePicker } from './DateRangePicker';
 import { ThemePalettePicker } from './ThemePalettePicker';
@@ -78,21 +70,43 @@ const NAV_ITEMS: Array<{
   icon: typeof LayoutGrid;
 }> = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
-  { id: 'recent-calls', label: 'Recent calls', icon: History },
+  { id: 'recent-calls', label: 'All calls', icon: History },
   { id: 'calendar', label: 'Calendar', icon: Calendar },
   { id: 'call-detail', label: 'Call detail', icon: PhoneCall },
   { id: 'live-calls', label: 'Live calls', icon: Radio },
-  { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
+  { id: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined },
 ];
 
 const SCREEN_TITLES: Record<MiraTab, string> = {
   overview: 'Overview',
-  'recent-calls': 'Recent calls',
+  'recent-calls': 'All calls',
   calendar: 'Calendar',
   'call-detail': 'Call detail',
   'live-calls': 'Live calls',
-  evaluation: 'Evaluation',
+  analytics: 'Analytics',
 };
+
+function V1WaveformLogo({ compact = false }: { compact?: boolean }) {
+  const heights = compact ? [9, 16, 22, 13, 9] : [12, 22, 30, 18, 12];
+  return (
+    <div
+      className={
+        compact
+          ? 'w-8 h-8 rounded-[10px] bg-[var(--mira-accent-tint)] border border-[var(--mira-accent-soft-border)] flex items-center justify-center gap-[2px] shrink-0'
+          : 'w-10 h-10 rounded-[14px] bg-[var(--mira-accent-tint)] border border-[var(--mira-accent-soft-border)] flex items-center justify-center gap-[3px] shrink-0'
+      }
+      aria-hidden="true"
+    >
+      {heights.map((h, i) => (
+        <span
+          key={i}
+          className={`${compact ? 'w-[2.5px]' : 'w-[3.5px]'} rounded-full bg-[var(--mira-accent)]`}
+          style={{ height: `${h}px` }}
+        />
+      ))}
+    </div>
+  );
+}
 
 interface DashboardV1Props {
   version?: 'v1' | 'v1.2';
@@ -219,16 +233,26 @@ export function DashboardV1({
         >
           <div>
             {/* Brand */}
-            <div className="flex items-center gap-2.5 px-2.5 py-2 mb-6">
-              <div className="w-8 h-8 rounded-[10px] bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(var(--mira-accent-rgb),0.26)]">
-                <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-              </div>
+            <div className="flex items-center gap-2.5 px-2 py-2 mb-6">
+              {isV12 ? (
+                <V1WaveformLogo />
+              ) : (
+                <div className="w-8 h-8 rounded-[10px] bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(var(--mira-accent-rgb),0.26)]">
+                  <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
+                </div>
+              )}
               <div>
-                <span className="text-[17px] font-semibold tracking-tight text-[var(--mira-text)] whitespace-nowrap block leading-none">
+                <span
+                  className={
+                    isV12
+                      ? 'text-[19px] font-extrabold tracking-[-0.025em] text-[var(--mira-accent)] whitespace-nowrap block leading-none'
+                      : 'text-[17px] font-semibold tracking-tight text-[var(--mira-text)] whitespace-nowrap block leading-none'
+                  }
+                >
                   MIRA
                 </span>
-                <span className="text-[10.5px] text-[var(--mira-text-muted)] tracking-[0.02em] block mt-0.5">
-                  Voice Verification
+                <span className="text-[11px] font-medium text-[var(--mira-text-muted)] tracking-[0.01em] block mt-0.5">
+                  Voice Receptionist
                 </span>
               </div>
             </div>
@@ -304,10 +328,22 @@ export function DashboardV1({
         {/* Mobile Header Bar */}
         <div className="lg:hidden flex items-center justify-between gap-2 px-4 py-2.5 bg-[var(--mira-surface)] border-b border-[var(--mira-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-[9px] bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-            </div>
-            <span className="text-[16px] font-semibold text-[var(--mira-text)]">MIRA</span>
+            {isV12 ? (
+              <V1WaveformLogo compact />
+            ) : (
+              <div className="w-7 h-7 rounded-[9px] bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
+              </div>
+            )}
+            <span
+              className={
+                isV12
+                  ? 'text-[17px] font-extrabold tracking-[-0.025em] text-[var(--mira-accent)]'
+                  : 'text-[16px] font-semibold text-[var(--mira-text)]'
+              }
+            >
+              MIRA
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -368,12 +404,14 @@ export function DashboardV1({
             >
               <Search className="w-4 h-4" strokeWidth={1.5} />
             </button>
-            <img
-              src={CLINIC_USER.avatarUrl}
-              alt={CLINIC_USER.name}
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-full object-cover border border-[var(--mira-border)]"
-            />
+            {!isV12 && (
+              <img
+                src={CLINIC_USER.avatarUrl}
+                alt={CLINIC_USER.name}
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-full object-cover border border-[var(--mira-border)]"
+              />
+            )}
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen((v) => !v)}
@@ -504,22 +542,24 @@ export function DashboardV1({
                   value={paletteSelection}
                   onChange={setPaletteSelection}
                 />
-                <div className="flex items-center gap-2.5 pl-2 pr-3 py-1 rounded-full bg-[var(--mira-surface)] border border-[var(--mira-border)]">
-                  <img
-                    src={CLINIC_USER.avatarUrl}
-                    alt={CLINIC_USER.name}
-                    referrerPolicy="no-referrer"
-                    className="w-7 h-7 rounded-full object-cover bg-[var(--mira-accent-tint)]"
-                  />
-                  <div className="text-left leading-tight">
-                    <div className="text-[12px] font-medium text-[var(--mira-text)]">
-                      {CLINIC_USER.name}
-                    </div>
-                    <div className="text-[11px] text-[var(--mira-text-muted)]">
-                      {CLINIC_USER.role}
+                {!isV12 && (
+                  <div className="flex items-center gap-2.5 pl-2 pr-3 py-1 rounded-full bg-[var(--mira-surface)] border border-[var(--mira-border)]">
+                    <img
+                      src={CLINIC_USER.avatarUrl}
+                      alt={CLINIC_USER.name}
+                      referrerPolicy="no-referrer"
+                      className="w-7 h-7 rounded-full object-cover bg-[var(--mira-accent-tint)]"
+                    />
+                    <div className="text-left leading-tight">
+                      <div className="text-[12px] font-medium text-[var(--mira-text)]">
+                        {CLINIC_USER.name}
+                      </div>
+                      <div className="text-[11px] text-[var(--mira-text-muted)]">
+                        {CLINIC_USER.role}
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
 
@@ -529,9 +569,11 @@ export function DashboardV1({
                 {SCREEN_TITLES[activeTab]}
               </h1>
 
-              {(activeTab === 'overview' || activeTab === 'call-detail') && (
+              {(activeTab === 'overview' ||
+                activeTab === 'analytics' ||
+                activeTab === 'call-detail') && (
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {activeTab === 'overview' && (
+                  {(activeTab === 'overview' || activeTab === 'analytics') && (
                     <DateRangePicker
                       value={dateSelection}
                       onChange={onDateSelectionChange}
@@ -562,17 +604,13 @@ export function DashboardV1({
                 languageStats={overviewMetrics.languageStats}
                 calls={CALL_RECORDS}
                 compareEnabled={dateSelection.compareEnabled}
+                datePreset={dateSelection.preset}
+                enhancedKpiCards
                 onSelectCall={handleSelectCall}
                 onNavigateTab={setActiveTab}
                 onOpenRecentCalls={handleOpenRecentCalls}
                 showRecentCalls={isV12}
                 hideRecentCallsDuration={isV12}
-                recentStatusFilter={recentStatusFilter}
-                recentLanguageFilter={recentLanguageFilter}
-                recentSearchQuery={recentSearchQuery}
-                onRecentStatusFilterChange={setRecentStatusFilter}
-                onRecentLanguageFilterChange={setRecentLanguageFilter}
-                onRecentSearchQueryChange={setRecentSearchQuery}
               />
             )}
 
@@ -622,18 +660,17 @@ export function DashboardV1({
               />
             )}
 
-            {activeTab === 'evaluation' && (
-              <EvaluationScreen
-                runs={EVALUATION_RUNS}
-                dailyEvalData={computeDailyEvaluationSeries(
-                  getWeekDateIsos(selectedCalendarDate),
-                  clinicSlots,
-                  SEEDED_DAILY_EVAL_METRICS
-                )}
-                onSelectCalendarDate={(dateIso) => {
-                  onSelectedCalendarDateChange(dateIso);
-                  setActiveTab('calendar');
-                }}
+            {activeTab === 'analytics' && (
+              <AnalyticsScreen
+                calls={CALL_RECORDS}
+                slots={clinicSlots}
+                kpis={overviewMetrics.kpis}
+                dailyVolume={overviewMetrics.dailyVolume}
+                languageStats={overviewMetrics.languageStats}
+                rangeLabel={overviewMetrics.rangeLabel}
+                onInspectCall={handleSelectCall}
+                onOpenAllCalls={handleOpenRecentCalls}
+                onExportCsv={handleExportCsv}
               />
             )}
           </main>

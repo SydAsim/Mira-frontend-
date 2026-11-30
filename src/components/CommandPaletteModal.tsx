@@ -8,6 +8,7 @@ interface CommandPaletteModalProps {
   calls: CallRecord[];
   onNavigateTab: (tab: MiraTab) => void;
   onSelectCall: (callId: string) => void;
+  hiddenTabs?: MiraTab[];
 }
 
 export function CommandPaletteModal({
@@ -16,6 +17,7 @@ export function CommandPaletteModal({
   calls,
   onNavigateTab,
   onSelectCall,
+  hiddenTabs,
 }: CommandPaletteModalProps) {
   const [query, setQuery] = useState('');
 
@@ -46,14 +48,18 @@ export function CommandPaletteModal({
     );
   });
 
-  const navActions: Array<{ label: string; hint: string; tab: MiraTab }> = [
+  const allNavActions: Array<{ label: string; hint: string; tab: MiraTab }> = [
     { label: 'Overview', hint: 'KPIs, Verification Trace & Daily Volume', tab: 'overview' },
-    { label: 'Recent calls', hint: 'Searchable log of patient calls & outcomes', tab: 'recent-calls' },
+    { label: 'All calls', hint: 'Today, weekly & monthly log of patient calls & outcomes', tab: 'recent-calls' },
     { label: 'Calendar', hint: 'Clinic schedule & hourly timing slots', tab: 'calendar' },
     { label: 'Call detail', hint: 'Patient directory, audio, summary & transcript', tab: 'call-detail' },
     { label: 'Live calls', hint: 'Active voice sessions', tab: 'live-calls' },
-    { label: 'Evaluation', hint: 'MIRA vs native tool-calling', tab: 'evaluation' },
+    { label: 'Analytics', hint: 'Call trends, hourly slot load & doctor metrics', tab: 'analytics' },
   ];
+
+  const navActions = hiddenTabs?.length
+    ? allNavActions.filter((nav) => !hiddenTabs.includes(nav.tab))
+    : allNavActions;
 
   return (
     <div

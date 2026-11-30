@@ -4,7 +4,7 @@ export type MiraTab =
   | 'calendar'
   | 'call-detail'
   | 'live-calls'
-  | 'evaluation';
+  | 'analytics';
 
 export type CalendarViewMode = 'day' | 'week' | 'month' | 'year';
 

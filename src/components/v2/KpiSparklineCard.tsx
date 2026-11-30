@@ -22,6 +22,7 @@ import {
 } from '../ui/dropdown-menu';
 
 interface KpiSparklineCardProps {
+  variant?: 'v2' | 'v3';
   metric: KpiMetric;
   preset: DatePresetKey;
   index: number;
@@ -68,6 +69,7 @@ function getShortMetricLabel(metric: KpiMetric): string {
 }
 
 export function KpiSparklineCard({
+  variant = 'v2',
   metric,
   preset,
   index,
@@ -103,7 +105,11 @@ export function KpiSparklineCard({
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className="w-7 h-7 rounded-[10px] flex items-center justify-center shrink-0 border border-white/60 dark:border-white/10"
+              className={`w-7 h-7 rounded-[10px] flex items-center justify-center shrink-0 border ${
+                variant === 'v3'
+                  ? 'border-[var(--v2-border)]'
+                  : 'border-white/60 dark:border-white/10'
+              }`}
               style={{ backgroundColor: meta.softBg, color: meta.color }}
               aria-hidden="true"
             >

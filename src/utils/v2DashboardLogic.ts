@@ -1,4 +1,4 @@
-import type { CallRecord, ClinicTimeSlot, DatePresetKey } from '../types/mira';
+import type { CallLanguage, CallRecord, ClinicTimeSlot, DatePresetKey } from '../types/mira';
 import {
   getPalettePreset,
   getReadableTextOnHex,
@@ -130,9 +130,27 @@ export type V2Tab =
   | 'calendar'
   | 'call-detail'
   | 'live-calls'
-  | 'evaluation'
   | 'analytics'
   | 'settings';
+
+const V3_REMOVED_TABS: ReadonlySet<V2Tab> = new Set([
+  'settings',
+]);
+
+export function isTabAvailableForVersion(
+  tab: V2Tab,
+  version: 'v2' | 'v3'
+): boolean {
+  if (version === 'v3' && V3_REMOVED_TABS.has(tab)) return false;
+  return true;
+}
+
+export function resolveActiveTabForVersion(
+  tab: V2Tab,
+  version: 'v2' | 'v3'
+): V2Tab {
+  return isTabAvailableForVersion(tab, version) ? tab : 'overview';
+}
 
 export interface OperationalNotification {
   id: string;
@@ -264,6 +282,12 @@ export function filterCallsByClinicMode(
 
 export interface AnalyticsSummary {
   avgVerifyMs: number;
+  avgDurationSec: number;
+  confirmedCount: number;
+  recoveredCount: number;
+  failedCount: number;
+  cancelledCount: number;
+  firstPassRatePct: number;
   urduCount: number;
   englishCount: number;
   bilingualCount: number;
@@ -272,12 +296,51 @@ export interface AnalyticsSummary {
     total: number;
     verified: number;
     recovered: number;
+    failed: number;
+    verifyRatePct: number;
+    openSlots: number;
   }>;
   hourlyLoad: Array<{
     hourLabel: string;
     booked: number;
     open: number;
   }>;
+  languageBreakdown: Array<{
+    language: CallLanguage;
+    count: number;
+    sharePct: number;
+    verifiedRatePct: number;
+    avgDurationSec: number;
+  }>;
+  intentCategories: Array<{
+    label: string;
+    count: number;
+    confirmed: number;
+    sharePct: number;
+  }>;
+  outcomeReasons: Array<{
+    id: 'verified' | 'recovered' | 'failed' | 'cancelled';
+    label: string;
+    count: number;
+    sharePct: number;
+    description: string;
+    sampleCallId?: string;
+  }>;
+}
+
+function classifyIntentCategory(intent: string): string {
+  const lower = intent.toLowerCase();
+  if (lower.includes('cancel')) return 'Cancellations & Changes';
+  if (lower.includes('lab') || lower.includes('blood') || lower.includes('mri') || lower.includes('report')) {
+    return 'Lab & Diagnostics';
+  }
+  if (lower.includes('follow-up') || lower.includes('follow up')) {
+    return 'Follow-up Consultations';
+  }
+  if (lower.includes('physiotherapy') || lower.includes('dental') || lower.includes('vaccination')) {
+    return 'Therapy, Dental & Vaccines';
+  }
+  return 'New Specialist Visits';
 }
 
 export function computeAnalyticsSummary(
@@ -296,13 +359,47 @@ export function computeAnalyticsSummary(
         )
       : 118;
 
+  const avgDurationSec =
+    calls.length > 0
+      ? Math.round(
+          calls.reduce((acc, c) => acc + c.durationSec, 0) / calls.length
+        )
+      : 0;
+
+  const isCancelledCall = (c: CallRecord) =>
+    c.intent.toLowerCase().includes('cancel') ||
+    (c.slotAssigned?.toLowerCase().includes('cancelled') ?? false);
+
+  const cancelledCount = calls.filter(isCancelledCall).length;
+  const confirmedCount = calls.filter(
+    (c) => c.verifiedStatus === 'verified' && !isCancelledCall(c)
+  ).length;
+  const recoveredCount = calls.filter((c) => c.verifiedStatus === 'recovered').length;
+  const failedCount = calls.filter((c) => c.verifiedStatus === 'failed').length;
+  const firstPassRatePct =
+    calls.length > 0
+      ? Number(
+          (
+            (calls.filter((c) => c.verifiedStatus === 'verified').length /
+              calls.length) *
+            100
+          ).toFixed(1)
+        )
+      : 0;
+
   const urduCount = calls.filter((c) => c.language === 'Urdu').length;
   const englishCount = calls.filter((c) => c.language === 'English').length;
   const bilingualCount = calls.filter((c) => c.language === 'Bilingual').length;
 
   const specialtyBuckets = new Map<
     string,
-    { specialty: string; total: number; verified: number; recovered: number }
+    {
+      specialty: string;
+      total: number;
+      verified: number;
+      recovered: number;
+      failed: number;
+    }
   >();
 
   for (const call of calls) {
@@ -312,12 +409,30 @@ export function computeAnalyticsSummary(
       total: 0,
       verified: 0,
       recovered: 0,
+      failed: 0,
     };
     prev.total += 1;
     if (call.verifiedStatus === 'verified') prev.verified += 1;
     if (call.verifiedStatus === 'recovered') prev.recovered += 1;
+    if (call.verifiedStatus === 'failed') prev.failed += 1;
     specialtyBuckets.set(key, prev);
   }
+
+  const intentBreakdown = Array.from(specialtyBuckets.values())
+    .map((row) => {
+      const passing = row.verified + row.recovered;
+      const verifyRatePct =
+        row.total > 0 ? Math.round((passing / row.total) * 100) : 100;
+      const openSlots = slots.filter(
+        (s) => s.status === 'open' && s.doctor === row.specialty
+      ).length;
+      return {
+        ...row,
+        verifyRatePct,
+        openSlots,
+      };
+    })
+    .sort((a, b) => b.total - a.total);
 
   const hours = [8, 9, 10, 11, 12, 13, 14, 15, 16];
   const hourlyLoad = hours.map((h) => {
@@ -333,14 +448,107 @@ export function computeAnalyticsSummary(
     };
   });
 
+  const languages: CallLanguage[] = ['Urdu', 'Bilingual', 'English'];
+  const languageBreakdown = languages.map((lang) => {
+    const matching = calls.filter((c) => c.language === lang);
+    const count = matching.length;
+    const sharePct =
+      calls.length > 0 ? Math.round((count / calls.length) * 100) : 0;
+    const passing = matching.filter(
+      (c) => c.verifiedStatus === 'verified' || c.verifiedStatus === 'recovered'
+    ).length;
+    const verifiedRatePct =
+      count > 0 ? Math.round((passing / count) * 100) : 0;
+    const langAvgDurationSec =
+      count > 0
+        ? Math.round(
+            matching.reduce((acc, c) => acc + c.durationSec, 0) / count
+          )
+        : 0;
+    return {
+      language: lang,
+      count,
+      sharePct,
+      verifiedRatePct,
+      avgDurationSec: langAvgDurationSec,
+    };
+  });
+
+  const categoryMap = new Map<
+    string,
+    { label: string; count: number; confirmed: number }
+  >();
+  for (const call of calls) {
+    const label = classifyIntentCategory(call.intent);
+    const prev = categoryMap.get(label) ?? { label, count: 0, confirmed: 0 };
+    prev.count += 1;
+    if (call.verifiedStatus === 'verified' || call.verifiedStatus === 'recovered') {
+      prev.confirmed += 1;
+    }
+    categoryMap.set(label, prev);
+  }
+  const intentCategories = Array.from(categoryMap.values())
+    .map((item) => ({
+      ...item,
+      sharePct: calls.length > 0 ? Math.round((item.count / calls.length) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const pctOfCalls = (count: number) =>
+    calls.length > 0 ? Math.round((count / calls.length) * 100) : 0;
+
+  const outcomeReasons: AnalyticsSummary['outcomeReasons'] = [
+    {
+      id: 'verified',
+      label: 'First-pass confirmed',
+      count: confirmedCount,
+      sharePct: pctOfCalls(confirmedCount),
+      description: 'Slot verified in clinic database on initial booking attempt.',
+      sampleCallId: calls.find(
+        (c) => c.verifiedStatus === 'verified' && !isCancelledCall(c)
+      )?.id,
+    },
+    {
+      id: 'recovered',
+      label: 'Conflict auto-recovered',
+      count: recoveredCount,
+      sharePct: pctOfCalls(recoveredCount),
+      description: 'Concurrent lock detected before speech; moved caller to open slot.',
+      sampleCallId: calls.find((c) => c.verifiedStatus === 'recovered')?.id,
+    },
+    {
+      id: 'failed',
+      label: 'Front-desk callback needed',
+      count: failedCount,
+      sharePct: pctOfCalls(failedCount),
+      description: 'External gateway or prerequisite mismatch routed safely to reception.',
+      sampleCallId: calls.find((c) => c.verifiedStatus === 'failed')?.id,
+    },
+    {
+      id: 'cancelled',
+      label: 'Cleanly cancelled',
+      count: cancelledCount,
+      sharePct: pctOfCalls(cancelledCount),
+      description: 'Appointment released and verified open for incoming callers.',
+      sampleCallId: calls.find(isCancelledCall)?.id,
+    },
+  ];
+
   return {
     avgVerifyMs,
+    avgDurationSec,
+    confirmedCount,
+    recoveredCount,
+    failedCount,
+    cancelledCount,
+    firstPassRatePct,
     urduCount,
     englishCount,
     bilingualCount,
-    intentBreakdown: Array.from(specialtyBuckets.values()).sort(
-      (a, b) => b.total - a.total
-    ),
+    intentBreakdown,
     hourlyLoad,
+    languageBreakdown,
+    intentCategories,
+    outcomeReasons,
   };
 }

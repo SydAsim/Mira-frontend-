@@ -148,7 +148,7 @@ export function VerificationTraceCardV2({
                   Inspect latest trace
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onOpenRecentCalls}>
-                  Open Recent Calls log
+                  Open All Calls log
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -278,7 +278,7 @@ export function VerificationTraceCardV2({
             onClick={onOpenRecentCalls}
             className="inline-flex items-center gap-1 font-medium text-[var(--v2-text)] hover:text-[var(--v2-primary)] transition-colors"
           >
-            <span>All recent calls</span>
+            <span>All calls</span>
             <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
           <button
