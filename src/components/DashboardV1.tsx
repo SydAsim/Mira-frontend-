@@ -9,9 +9,7 @@ import {
   Download,
   Menu,
   X,
-  ShieldCheck,
   History,
-  Sparkles,
 } from 'lucide-react';
 import type {
   CallLanguage,
@@ -22,7 +20,6 @@ import type {
 } from '../types/mira';
 import {
   CALL_RECORDS,
-  CLINIC_USER,
   INITIAL_LIVE_SESSIONS,
 } from '../data/miraData';
 import { TODAY_ISO } from '../data/calendarData';
@@ -34,7 +31,6 @@ import {
   resolvePaletteCssVars,
   type PaletteSelection,
 } from '../utils/paletteLogic';
-import type { DashboardVersion } from '../utils/v2DashboardLogic';
 import { OverviewScreen } from './OverviewScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { CallDetailScreen } from './CallDetailScreen';
@@ -109,7 +105,6 @@ function V1WaveformLogo({ compact = false }: { compact?: boolean }) {
 }
 
 interface DashboardV1Props {
-  version?: 'v1' | 'v1.2';
   clinicSlots: ClinicTimeSlot[];
   onAddSlot: (slot: ClinicTimeSlot) => void;
   onUpdateSlot: (slotId: string, patch: SlotEditInput) => void;
@@ -120,13 +115,11 @@ interface DashboardV1Props {
   onDateSelectionChange: (next: DateRangeSelection) => void;
   selectedCalendarDate: string;
   onSelectedCalendarDateChange: (dateIso: string) => void;
-  onSwitchVersion: (version: DashboardVersion) => void;
   isCommandOpen: boolean;
   onOpenCommandChange: (open: boolean) => void;
 }
 
 export function DashboardV1({
-  version = 'v1',
   clinicSlots,
   onAddSlot,
   onUpdateSlot,
@@ -137,11 +130,9 @@ export function DashboardV1({
   onDateSelectionChange,
   selectedCalendarDate,
   onSelectedCalendarDateChange,
-  onSwitchVersion,
   isCommandOpen,
   onOpenCommandChange,
 }: DashboardV1Props) {
-  const isV12 = version === 'v1.2';
   const [activeTab, setActiveTab] = useState<MiraTab>('overview');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -199,7 +190,7 @@ export function DashboardV1({
     const rows = CALL_RECORDS.map((c) => [
       c.id,
       `"${c.callerName.replace(/"/g, '""')}"`,
-      c.maskedPhone,
+      c.phoneNumber,
       c.language,
       `"${c.intent}"`,
       c.finalState,
@@ -234,21 +225,9 @@ export function DashboardV1({
           <div>
             {/* Brand */}
             <div className="flex items-center gap-2.5 px-2 py-2 mb-6">
-              {isV12 ? (
-                <V1WaveformLogo />
-              ) : (
-                <div className="w-8 h-8 rounded-[10px] bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(var(--mira-accent-rgb),0.26)]">
-                  <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-                </div>
-              )}
+              <V1WaveformLogo />
               <div>
-                <span
-                  className={
-                    isV12
-                      ? 'text-[19px] font-extrabold tracking-[-0.025em] text-[var(--mira-accent)] whitespace-nowrap block leading-none'
-                      : 'text-[17px] font-semibold tracking-tight text-[var(--mira-text)] whitespace-nowrap block leading-none'
-                  }
-                >
+                <span className="text-[19px] font-extrabold tracking-[-0.025em] text-[var(--mira-accent)] whitespace-nowrap block leading-none">
                   MIRA
                 </span>
                 <span className="text-[11px] font-medium text-[var(--mira-text-muted)] tracking-[0.01em] block mt-0.5">
@@ -328,69 +307,13 @@ export function DashboardV1({
         {/* Mobile Header Bar */}
         <div className="lg:hidden flex items-center justify-between gap-2 px-4 py-2.5 bg-[var(--mira-surface)] border-b border-[var(--mira-border)]">
           <div className="flex items-center gap-2">
-            {isV12 ? (
-              <V1WaveformLogo compact />
-            ) : (
-              <div className="w-7 h-7 rounded-[9px] bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] flex items-center justify-center">
-                <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-              </div>
-            )}
-            <span
-              className={
-                isV12
-                  ? 'text-[17px] font-extrabold tracking-[-0.025em] text-[var(--mira-accent)]'
-                  : 'text-[16px] font-semibold text-[var(--mira-text)]'
-              }
-            >
+            <V1WaveformLogo compact />
+            <span className="text-[17px] font-extrabold tracking-[-0.025em] text-[var(--mira-accent)]">
               MIRA
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <div
-              className="inline-flex items-center p-0.5 rounded-full bg-[var(--mira-shell)] border border-[var(--mira-border)]"
-              role="group"
-              aria-label="Switch dashboard version"
-            >
-              <button
-                type="button"
-                onClick={() => onSwitchVersion('v1')}
-                aria-pressed={version === 'v1'}
-                className={`inline-flex items-center h-7 px-2 rounded-full text-[11px] font-medium transition-colors ${
-                  version === 'v1'
-                    ? 'bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] font-semibold'
-                    : 'text-[var(--mira-text-muted)] hover:text-[var(--mira-text)]'
-                }`}
-              >
-                v1
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchVersion('v1.2')}
-                aria-pressed={version === 'v1.2'}
-                className={`inline-flex items-center h-7 px-2 rounded-full text-[11px] font-medium transition-colors ${
-                  version === 'v1.2'
-                    ? 'bg-[var(--mira-accent)] text-[var(--mira-accent-fg)] font-semibold'
-                    : 'text-[var(--mira-text-muted)] hover:text-[var(--mira-text)]'
-                }`}
-              >
-                v1.2
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchVersion('v2')}
-                className="inline-flex items-center gap-1 h-7 px-2 rounded-full text-[var(--mira-text-muted)] hover:text-[var(--mira-text)] text-[11px] font-medium"
-              >
-                <span>v2</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchVersion('v3')}
-                className="inline-flex items-center gap-1 h-7 px-2 rounded-full text-[var(--mira-text-muted)] hover:text-[var(--mira-text)] text-[11px] font-medium"
-              >
-                <span>v3</span>
-              </button>
-            </div>
             <ThemePalettePicker
               value={paletteSelection}
               onChange={setPaletteSelection}
@@ -404,14 +327,6 @@ export function DashboardV1({
             >
               <Search className="w-4 h-4" strokeWidth={1.5} />
             </button>
-            {!isV12 && (
-              <img
-                src={CLINIC_USER.avatarUrl}
-                alt={CLINIC_USER.name}
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover border border-[var(--mira-border)]"
-              />
-            )}
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen((v) => !v)}
@@ -480,7 +395,7 @@ export function DashboardV1({
                 </kbd>
               </button>
 
-              {/* Version Switcher, Palette Switcher & Operator Profile */}
+              {/* Palette Switcher */}
               <div className="flex items-center gap-2.5 ml-auto">
                 {exportNotice && (
                   <span
@@ -491,75 +406,10 @@ export function DashboardV1({
                   </span>
                 )}
 
-                <div
-                  className="inline-flex items-center p-1 rounded-full bg-[var(--mira-surface)] border border-[var(--mira-border)]"
-                  role="group"
-                  aria-label="Dashboard version switcher"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSwitchVersion('v1')}
-                    aria-pressed={version === 'v1'}
-                    className={`px-2.5 py-1 rounded-full text-[11.5px] transition-colors ${
-                      version === 'v1'
-                        ? 'font-semibold bg-[var(--mira-accent)] text-[var(--mira-accent-fg)]'
-                        : 'font-medium text-[var(--mira-text-muted)] hover:text-[var(--mira-text)]'
-                    }`}
-                  >
-                    v1 Classic
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSwitchVersion('v1.2')}
-                    aria-pressed={version === 'v1.2'}
-                    className={`px-2.5 py-1 rounded-full text-[11.5px] transition-colors ${
-                      version === 'v1.2'
-                        ? 'font-semibold bg-[var(--mira-accent)] text-[var(--mira-accent-fg)]'
-                        : 'font-medium text-[var(--mira-text-muted)] hover:text-[var(--mira-text)]'
-                    }`}
-                  >
-                    v1.2
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSwitchVersion('v2')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-medium text-[var(--mira-text-muted)] hover:text-[var(--mira-text)] transition-colors"
-                  >
-                    <Sparkles className="w-3 h-3" strokeWidth={1.75} />
-                    <span>v2 Glass</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSwitchVersion('v3')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-medium text-[var(--mira-text-muted)] hover:text-[var(--mira-text)] transition-colors"
-                  >
-                    <Sparkles className="w-3 h-3" strokeWidth={1.75} />
-                    <span>v3 Glass</span>
-                  </button>
-                </div>
-
                 <ThemePalettePicker
                   value={paletteSelection}
                   onChange={setPaletteSelection}
                 />
-                {!isV12 && (
-                  <div className="flex items-center gap-2.5 pl-2 pr-3 py-1 rounded-full bg-[var(--mira-surface)] border border-[var(--mira-border)]">
-                    <img
-                      src={CLINIC_USER.avatarUrl}
-                      alt={CLINIC_USER.name}
-                      referrerPolicy="no-referrer"
-                      className="w-7 h-7 rounded-full object-cover bg-[var(--mira-accent-tint)]"
-                    />
-                    <div className="text-left leading-tight">
-                      <div className="text-[12px] font-medium text-[var(--mira-text)]">
-                        {CLINIC_USER.name}
-                      </div>
-                      <div className="text-[11px] text-[var(--mira-text-muted)]">
-                        {CLINIC_USER.role}
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
 
@@ -605,12 +455,9 @@ export function DashboardV1({
                 calls={CALL_RECORDS}
                 compareEnabled={dateSelection.compareEnabled}
                 datePreset={dateSelection.preset}
-                enhancedKpiCards
                 onSelectCall={handleSelectCall}
                 onNavigateTab={setActiveTab}
                 onOpenRecentCalls={handleOpenRecentCalls}
-                showRecentCalls={isV12}
-                hideRecentCallsDuration={isV12}
               />
             )}
 
@@ -624,7 +471,7 @@ export function DashboardV1({
                 onLanguageFilterChange={setRecentLanguageFilter}
                 onSearchQueryChange={setRecentSearchQuery}
                 onSelectCall={handleSelectCall}
-                hideDuration={isV12}
+                hideDuration
               />
             )}
 
@@ -668,6 +515,8 @@ export function DashboardV1({
                 dailyVolume={overviewMetrics.dailyVolume}
                 languageStats={overviewMetrics.languageStats}
                 rangeLabel={overviewMetrics.rangeLabel}
+                datePreset={dateSelection.preset}
+                compareEnabled={dateSelection.compareEnabled}
                 onInspectCall={handleSelectCall}
                 onOpenAllCalls={handleOpenRecentCalls}
                 onExportCsv={handleExportCsv}

@@ -53,7 +53,7 @@ export function getReceptionistCallInfo(call: CallRecord): ReceptionistCallInfo 
     const detail = call.slotAssigned
       ? `${shortSlot} overlap`
       : intentLower.includes('lab')
-        ? 'Fri 8:00 AM lab pending'
+        ? 'Mon 8:00 AM lab pending'
         : 'Front-desk follow-up';
     return {
       slotPrimary: 'Callback needed',
@@ -233,6 +233,19 @@ export function formatCallRecencyLabel(
   return call.callDateLabel.replace(/,\s*\d{4}$/, '');
 }
 
+export function formatCallWeekdayDateLabel(
+  call: Pick<CallRecord, 'calendarDateIso' | 'timeLabel' | 'callDayLabel' | 'callDateLabel'>,
+  anchorIso = '2026-11-28',
+  anchorMinutes = 10 * 60 + 52
+): string {
+  if (call.calendarDateIso === anchorIso) {
+    return formatCallRecencyLabel(call, anchorIso, anchorMinutes);
+  }
+  const shortDay = call.callDayLabel.slice(0, 3);
+  const shortDate = call.callDateLabel.replace(/,\s*\d{4}$/, '');
+  return `${shortDay}, ${shortDate}`;
+}
+
 export function getMostRecentCallId(calls: CallRecord[]): string | null {
   if (calls.length === 0) return null;
   let latest = calls[0];
@@ -266,7 +279,7 @@ export function filterAndSortCalls(
     const haystack = [
       call.id,
       call.callerName,
-      call.maskedPhone,
+      call.phoneNumber,
       call.intent,
       call.clinicDoctor,
       call.verifiedLabel,
@@ -556,3 +569,74 @@ export function getPlainStageNote(
 
   return step.summary;
 }
+
+export interface PaginationMeta {
+  currentPage: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  startIndex: number;
+  endIndex: number;
+  rangeStart: number;
+  rangeEnd: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+  pageNumbers: Array<number | 'ellipsis'>;
+}
+
+export function computePagination(
+  totalItems: number,
+  requestedPage: number,
+  pageSize: number
+): PaginationMeta {
+  const safeSize = Math.max(1, Math.floor(pageSize));
+  const safeTotal = Math.max(0, Math.floor(totalItems));
+  const totalPages = Math.max(1, Math.ceil(safeTotal / safeSize));
+  const currentPage = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
+  const startIndex = (currentPage - 1) * safeSize;
+  const endIndex = Math.min(safeTotal, startIndex + safeSize);
+
+  const pageNumbers: Array<number | 'ellipsis'> = [];
+  if (totalPages <= 7) {
+    for (let p = 1; p <= totalPages; p += 1) {
+      pageNumbers.push(p);
+    }
+  } else {
+    pageNumbers.push(1);
+    if (currentPage > 3) pageNumbers.push('ellipsis');
+    const winStart = Math.max(2, currentPage - 1);
+    const winEnd = Math.min(totalPages - 1, currentPage + 1);
+    for (let p = winStart; p <= winEnd; p += 1) {
+      pageNumbers.push(p);
+    }
+    if (currentPage < totalPages - 2) pageNumbers.push('ellipsis');
+    pageNumbers.push(totalPages);
+  }
+
+  return {
+    currentPage,
+    pageSize: safeSize,
+    totalItems: safeTotal,
+    totalPages,
+    startIndex,
+    endIndex,
+    rangeStart: safeTotal === 0 ? 0 : startIndex + 1,
+    rangeEnd: endIndex,
+    hasPrev: currentPage > 1,
+    hasNext: currentPage < totalPages,
+    pageNumbers,
+  };
+}
+
+export function paginateRecords<T>(
+  items: T[],
+  requestedPage: number,
+  pageSize: number
+): { pageItems: T[]; meta: PaginationMeta } {
+  const meta = computePagination(items.length, requestedPage, pageSize);
+  return {
+    pageItems: items.slice(meta.startIndex, meta.endIndex),
+    meta,
+  };
+}
+

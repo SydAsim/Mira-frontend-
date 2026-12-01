@@ -13,7 +13,6 @@ interface ThemePalettePickerProps {
   value: PaletteSelection;
   onChange: (next: PaletteSelection) => void;
   compact?: boolean;
-  variant?: 'classic' | 'glass';
   defaultSelection?: PaletteSelection;
 }
 
@@ -21,10 +20,8 @@ export function ThemePalettePicker({
   value,
   onChange,
   compact = false,
-  variant = 'classic',
   defaultSelection = DEFAULT_PALETTE_SELECTION,
 }: ThemePalettePickerProps) {
-  const isGlass = variant === 'glass';
   const [isOpen, setIsOpen] = useState(false);
   const activePreset = getPalettePreset(value.presetId);
   const activeAccent =
@@ -83,13 +80,9 @@ export function ThemePalettePicker({
         aria-haspopup="dialog"
         aria-label={`Change dashboard color palette (${activePreset.name})`}
         className={
-          isGlass
-            ? compact
-              ? 'w-10 h-10 rounded-full mira-glass-floating flex items-center justify-center text-[var(--v2-text)] hover:text-[var(--v2-primary)]'
-              : 'inline-flex items-center gap-2 h-10 px-3.5 rounded-full mira-glass-floating text-[12px] font-medium text-[var(--v2-text)] hover:border-white whitespace-nowrap shrink-0'
-            : compact
-              ? 'w-9 h-9 rounded-full border border-[var(--mira-border)] bg-[var(--mira-shell)] flex items-center justify-center text-[var(--mira-text)] transition-colors'
-              : 'inline-flex items-center gap-2 h-9 px-3 rounded-full bg-[var(--mira-surface)] border border-[var(--mira-border)] hover:border-[var(--mira-border-strong)] text-[12px] font-medium text-[var(--mira-text)] transition-colors whitespace-nowrap shrink-0'
+          compact
+            ? 'w-9 h-9 rounded-full border border-[var(--mira-border)] bg-[var(--mira-shell)] flex items-center justify-center text-[var(--mira-text)] transition-colors'
+            : 'inline-flex items-center gap-2 h-9 px-3 rounded-full bg-[var(--mira-surface)] border border-[var(--mira-border)] hover:border-[var(--mira-border-strong)] text-[12px] font-medium text-[var(--mira-text)] transition-colors whitespace-nowrap shrink-0'
         }
       >
         {compact ? (
@@ -128,11 +121,7 @@ export function ThemePalettePicker({
         <div
           role="dialog"
           aria-label="Dashboard color palette"
-          className={
-            isGlass
-              ? 'absolute right-0 top-[calc(100%+10px)] z-50 w-[min(392px,calc(100vw-2rem))] rounded-[22px] mira-glass-floating p-4 space-y-4 shadow-[0_24px_60px_-12px_rgba(16,32,48,0.28)]'
-              : 'absolute right-0 top-[calc(100%+8px)] z-50 w-[min(392px,calc(100vw-2rem))] rounded-[18px] bg-[var(--mira-surface)] border border-[var(--mira-border)] shadow-[var(--mira-shadow-popover)] p-4 space-y-4'
-          }
+          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[min(392px,calc(100vw-2rem))] rounded-[18px] bg-[var(--mira-surface)] border border-[var(--mira-border)] shadow-[var(--mira-shadow-popover)] p-4 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div>

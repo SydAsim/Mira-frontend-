@@ -84,7 +84,7 @@ export interface CallRecord {
   id: string;
   callerName: string;
   callerNameIsUrdu: boolean;
-  maskedPhone: string;
+  phoneNumber: string;
   language: CallLanguage;
   intent: string;
   clinicDoctor: string;
@@ -128,7 +128,7 @@ export interface LiveSession {
   id: string;
   callerName: string;
   callerNameIsUrdu: boolean;
-  maskedPhone: string;
+  phoneNumber: string;
   language: CallLanguage;
   intent: string;
   currentStage: StateStage;

@@ -126,7 +126,7 @@ export function LiveCallsScreen({
                       {session.callerName}
                     </h3>
                     <span className="text-[12px] text-[var(--mira-text-muted)] tabular-nums">
-                      {session.maskedPhone} · {session.language} · {session.intent}
+                      {session.phoneNumber} · {session.language} · {session.intent}
                     </span>
                   </div>
                 </div>

@@ -4,20 +4,23 @@ import {
   calculateEvaluationAggregates,
   computeCallPeriodCounts,
   computeLanguageDistribution,
+  computePagination,
   computeReceptionistStats,
   filterAndSortCalls,
   filterCallsByPeriod,
   filterCallsForDateSelection,
   formatCallRecencyLabel,
+  formatCallWeekdayDateLabel,
   formatDuration,
   getMostRecentCallId,
   getPlainStageNote,
   getReceptionistCallInfo,
   interpretCommandQuery,
+  paginateRecords,
   periodToDatePreset,
   resolvePeriodFromDateSelection,
 } from './miraLogic';
-import { CALL_RECORDS, EVALUATION_RUNS } from '../data/miraData';
+import { CALL_RECORDS, EVALUATION_RUNS, INITIAL_LIVE_SESSIONS } from '../data/miraData';
 
 test('filterCallsByPeriod and computeCallPeriodCounts segment Today, Weekly, and Monthly calls', () => {
   const counts = computeCallPeriodCounts(CALL_RECORDS, '2026-11-28');
@@ -60,20 +63,35 @@ test('Overview date selection and All calls period filter stay strictly in sync 
     sortField: 'time',
     sortDirection: 'desc',
   });
-  // Strict descending date + time order across Today (Nov 28) -> Nov 26 -> Nov 25 -> Nov 24 -> Nov 23
+  // Strict descending date + time + Call ID order across Today (Nov 28) -> Fri (Nov 27) -> Thu (Nov 26) -> Wed (Nov 25) -> Tue (Nov 24) -> Mon (Nov 23)
   assert.deepEqual(
     sortedWeek.map((c) => c.id),
     [
       'CALL-8492',
       'CALL-8491',
-      'CALL-8475',
-      'CALL-8483',
       'CALL-8490',
-      'CALL-8479',
-      'CALL-8486',
       'CALL-8489',
+      'CALL-8486',
+      'CALL-8483',
+      'CALL-8479',
+      'CALL-8475',
     ]
   );
+
+  // Also ensure ALL 12 calls are strictly descending in Call ID and chronological timestamp
+  const allSorted = filterAndSortCalls(CALL_RECORDS, {
+    search: '',
+    status: 'all',
+    language: 'all',
+    sortField: 'time',
+    sortDirection: 'desc',
+  });
+  for (let i = 1; i < allSorted.length; i += 1) {
+    const prevIdNum = Number(allSorted[i - 1].id.replace('CALL-', ''));
+    const currIdNum = Number(allSorted[i].id.replace('CALL-', ''));
+    assert.ok(prevIdNum > currIdNum, `Expected ${allSorted[i - 1].id} > ${allSorted[i].id}`);
+    assert.ok(allSorted[i - 1].calendarDateIso >= allSorted[i].calendarDateIso);
+  }
 
   const customSelection = {
     preset: 'custom' as const,
@@ -91,13 +109,15 @@ test('Overview date selection and All calls period filter stay strictly in sync 
   assert.equal(getMostRecentCallId(CALL_RECORDS), 'CALL-8492');
   const latestCall = CALL_RECORDS.find((c) => c.id === 'CALL-8492')!;
   const secondTodayCall = CALL_RECORDS.find((c) => c.id === 'CALL-8491')!;
-  const earlierTodayCall = CALL_RECORDS.find((c) => c.id === 'CALL-8475')!;
-  const olderCall = CALL_RECORDS.find((c) => c.id === 'CALL-8483')!;
+  const earlierTodayCall = CALL_RECORDS.find((c) => c.id === 'CALL-8490')!;
+  const olderCall = CALL_RECORDS.find((c) => c.id === 'CALL-8489')!;
 
   assert.equal(formatCallRecencyLabel(latestCall, '2026-11-28'), 'Today · 10m ago');
   assert.equal(formatCallRecencyLabel(secondTodayCall, '2026-11-28'), 'Today · 23m ago');
   assert.equal(formatCallRecencyLabel(earlierTodayCall, '2026-11-28'), 'Today · 2h ago');
-  assert.equal(formatCallRecencyLabel(olderCall, '2026-11-28'), 'Nov 26');
+  assert.equal(formatCallRecencyLabel(olderCall, '2026-11-28'), 'Nov 27');
+  assert.equal(formatCallWeekdayDateLabel(latestCall, '2026-11-28'), 'Today · 10m ago');
+  assert.equal(formatCallWeekdayDateLabel(olderCall, '2026-11-28'), 'Fri, Nov 27');
 });
 
 test('filterAndSortCalls filters by Urdu name, status, and sorts by duration', () => {
@@ -136,7 +156,7 @@ test('filterAndSortCalls filters by Urdu name, status, and sorts by duration', (
 test('getReceptionistCallInfo translates technical call states into clear receptionist actions', () => {
   const rescheduled = getReceptionistCallInfo(CALL_RECORDS.find((c) => c.id === 'CALL-8492')!);
   assert.equal(rescheduled.deskStatusLabel, 'Rescheduled');
-  assert.equal(rescheduled.slotPrimary, 'Thu 11:30 AM');
+  assert.equal(rescheduled.slotPrimary, 'Sat 11:30 AM');
   assert.equal(rescheduled.slotDetail, 'Moved from 11:00 AM');
 
   const callback = getReceptionistCallInfo(CALL_RECORDS.find((c) => c.id === 'CALL-8491')!);
@@ -144,13 +164,13 @@ test('getReceptionistCallInfo translates technical call states into clear recept
   assert.equal(callback.slotPrimary, 'Callback needed');
   assert.equal(callback.tone, 'failed');
 
-  const cancelled = getReceptionistCallInfo(CALL_RECORDS.find((c) => c.id === 'CALL-8483')!);
+  const cancelled = getReceptionistCallInfo(CALL_RECORDS.find((c) => c.id === 'CALL-8486')!);
   assert.equal(cancelled.deskStatusLabel, 'Cancelled');
   assert.equal(cancelled.tone, 'cancelled');
 
-  const confirmed = getReceptionistCallInfo(CALL_RECORDS.find((c) => c.id === 'CALL-8490')!);
+  const confirmed = getReceptionistCallInfo(CALL_RECORDS.find((c) => c.id === 'CALL-8489')!);
   assert.equal(confirmed.deskStatusLabel, 'Confirmed');
-  assert.equal(confirmed.slotPrimary, 'Wed 4:00 PM');
+  assert.equal(confirmed.slotPrimary, 'Fri 4:00 PM');
 });
 
 test('interpretCommandQuery routes call IDs and semantic queries accurately', () => {
@@ -186,10 +206,62 @@ test('computeLanguageDistribution and formatDuration return expected bounds', ()
 });
 
 test('getPlainStageNote produces plain clinic English without SQL or raw JSON', () => {
-  const sampleCall = CALL_RECORDS.find((c) => c.id === 'CALL-8489')!;
+  const sampleCall = CALL_RECORDS.find((c) => c.id === 'CALL-8475')!;
   const verifyStep = sampleCall.steps.find((s) => s.stage === 'Verify')!;
   const note = getPlainStageNote(verifyStep, sampleCall);
   assert.ok(!note.includes('SELECT'));
   assert.ok(!note.includes('rows='));
   assert.ok(note.includes('Dr. Nadia Raza') || note.includes('Bilal Ahmad'));
+});
+
+test('all caller phone numbers are fully visible (unmasked) and searchable for receptionists', () => {
+  for (const call of CALL_RECORDS) {
+    assert.ok(!call.phoneNumber.includes('•') && !call.phoneNumber.includes('*'), `Masked digits in ${call.id}`);
+    assert.match(call.phoneNumber, /^\+92\s\d{3}\s\d{4}\s\d{3}$/);
+  }
+  for (const live of INITIAL_LIVE_SESSIONS) {
+    assert.ok(!live.phoneNumber.includes('•') && !live.phoneNumber.includes('*'), `Masked digits in ${live.id}`);
+    assert.match(live.phoneNumber, /^\+92\s\d{3}\s\d{4}\s\d{3}$/);
+  }
+
+  const phoneSearchMatches = filterAndSortCalls(CALL_RECORDS, {
+    search: '4821',
+    status: 'all',
+    language: 'all',
+    sortField: 'time',
+    sortDirection: 'desc',
+  });
+  assert.equal(phoneSearchMatches.length, 1);
+  assert.equal(phoneSearchMatches[0].id, 'CALL-8492');
+});
+
+test('computePagination and paginateRecords paginate growing call lists and clamp out-of-range pages', () => {
+  const page1 = paginateRecords(CALL_RECORDS, 1, 10);
+  assert.equal(page1.pageItems.length, 10);
+  assert.equal(page1.meta.totalPages, 2);
+  assert.equal(page1.meta.rangeStart, 1);
+  assert.equal(page1.meta.rangeEnd, 10);
+  assert.equal(page1.meta.hasPrev, false);
+  assert.equal(page1.meta.hasNext, true);
+
+  const page2 = paginateRecords(CALL_RECORDS, 2, 10);
+  assert.equal(page2.pageItems.length, 2);
+  assert.equal(page2.meta.rangeStart, 11);
+  assert.equal(page2.meta.rangeEnd, 12);
+  assert.equal(page2.meta.hasPrev, true);
+  assert.equal(page2.meta.hasNext, false);
+
+  const clamped = computePagination(12, 99, 10);
+  assert.equal(clamped.currentPage, 2);
+
+  const empty = computePagination(0, 1, 10);
+  assert.equal(empty.totalPages, 1);
+  assert.equal(empty.rangeStart, 0);
+  assert.equal(empty.rangeEnd, 0);
+
+  const large = computePagination(240, 6, 10);
+  assert.equal(large.totalPages, 24);
+  assert.ok(large.pageNumbers.includes('ellipsis'));
+  assert.equal(large.pageNumbers[0], 1);
+  assert.equal(large.pageNumbers[large.pageNumbers.length - 1], 24);
 });

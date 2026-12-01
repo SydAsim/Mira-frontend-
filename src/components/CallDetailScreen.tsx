@@ -19,6 +19,8 @@ import {
   X,
   ShieldCheck,
   User,
+  Copy,
+  Check,
 } from 'lucide-react';
 import type { CallRecord, StateStage, VerificationOutcome } from '../types/mira';
 import {
@@ -68,6 +70,7 @@ export function CallDetailScreen({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | VerificationOutcome>('all');
   const [mobileListOpen, setMobileListOpen] = useState(false);
+  const [copiedPhone, setCopiedPhone] = useState(false);
 
   const filteredCalls = useMemo(
     () =>
@@ -95,6 +98,7 @@ export function CallDetailScreen({
   useEffect(() => {
     setIsPlaying(false);
     setCurrentSec(0);
+    setCopiedPhone(false);
     const hasRecover = call.steps.some((s) => s.status === 'recovered');
     setSelectedStage(hasRecover ? 'Recover' : 'Verify');
   }, [call.id, call.steps]);
@@ -276,7 +280,7 @@ export function CallDetailScreen({
 
                     <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[var(--mira-text-muted)] tabular-nums">
                       <span className="truncate">{item.intent}</span>
-                      <span className="shrink-0">{item.maskedPhone}</span>
+                      <span className="shrink-0 font-medium text-[var(--mira-text)]/80">{item.phoneNumber}</span>
                     </div>
                   </button>
                 );
@@ -315,7 +319,7 @@ export function CallDetailScreen({
               </div>
               <p className="text-[12px] text-[var(--mira-text-muted)] tabular-nums">
                 {call.callDayLabel}, {call.callDateLabel} · {call.timeLabel} ·{' '}
-                {call.maskedPhone} · {call.clinicDoctor}
+                <span className="font-medium text-[var(--mira-text)]">{call.phoneNumber}</span> · {call.clinicDoctor}
               </p>
             </div>
           </div>
@@ -421,8 +425,30 @@ export function CallDetailScreen({
                 <Phone className="w-3.5 h-3.5" strokeWidth={1.5} />
                 <span>Phone number</span>
               </dt>
-              <dd className="font-medium text-[var(--mira-text)] tabular-nums">
-                {call.maskedPhone}
+              <dd className="flex items-center gap-2 font-medium text-[var(--mira-text)] tabular-nums">
+                <span>{call.phoneNumber}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(call.phoneNumber).catch(() => {});
+                    setCopiedPhone(true);
+                    window.setTimeout(() => setCopiedPhone(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[7px] border border-[var(--mira-border)] bg-[var(--mira-shell)] hover:bg-[var(--mira-surface-muted)] text-[11px] font-medium text-[var(--mira-text-muted)] hover:text-[var(--mira-text)] transition-colors"
+                  aria-label={`Copy phone number ${call.phoneNumber}`}
+                >
+                  {copiedPhone ? (
+                    <>
+                      <Check className="w-3 h-3 text-[var(--mira-accent)]" strokeWidth={2} />
+                      <span className="text-[var(--mira-accent)]">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" strokeWidth={1.75} />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
               </dd>
             </div>
 
